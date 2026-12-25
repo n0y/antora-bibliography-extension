@@ -4,7 +4,6 @@
     "noEmit": false,
     "outDir": "lib",
     "rootDir": "src",
-    "declaration": true,
     "sourceMap": true
   },
   "include": ["src/**/*.ts"]
