@@ -33,12 +33,12 @@ module.exports = {
         tarballDir: 'dist'
       }
     ],
-    // [
-    //   '@semantic-release/github',
-    //   {
-    //     'assets': 'dist/*.tgz'
-    //   }
-    // ],
+    [
+      '@semantic-release/github',
+      {
+        'assets': 'dist/*.tgz'
+      }
+    ],
     [
       '@semantic-release/github',
       {
