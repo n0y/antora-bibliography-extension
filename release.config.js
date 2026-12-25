@@ -7,7 +7,18 @@ module.exports = {
     }
   ],
   plugins: [
-    '@semantic-release/commit-analyzer',
+    [
+      '@semantic-release/commit-analyzer',
+      {
+        releaseRules: [
+          // additionally perform releases on "chore(build)" commits
+          {type: 'chore', scope: 'build', release: "patch"}
+        ],
+        parserOpts: {
+          noteKeywords: ["BREAKING CHANGE", "BREAKING CHANGES"]
+        }
+      }
+    ],
     '@semantic-release/release-notes-generator',
     [
       '@semantic-release/changelog',
@@ -18,8 +29,8 @@ module.exports = {
     [
       '@semantic-release/npm',
       {
-        'npmPublish': false,
-        'tarballDir': 'dist'
+        npmPublish: false,
+        tarballDir: 'dist'
       }
     ],
     // [
@@ -31,9 +42,9 @@ module.exports = {
     [
       '@semantic-release/github',
       {
-        'assets': [
-          { 'path': 'dist/*.tgz', 'label': 'JS Library' },
-          { 'path': 'CHANGELOG.md', 'label': 'Changelog' }
+        assets: [
+          { path: 'dist/*.tgz', label: 'JS Library' },
+          { path: 'CHANGELOG.md', label: 'Changelog' }
         ]
       }
     ],
