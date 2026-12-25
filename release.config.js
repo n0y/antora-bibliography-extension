@@ -29,19 +29,19 @@ module.exports = {
       }
     ],
     [
+      '@semantic-release/npm',
+      {
+        npmPublish: true,
+        tarballDir: 'dist'
+      }
+    ],
+    [
       '@semantic-release/github',
       {
         assets: [
           { path: 'dist/*.tgz' },
           { path: 'CHANGELOG.md', label: 'Changelog' }
         ]
-      }
-    ],
-    [
-      '@semantic-release/npm',
-      {
-        npmPublish: true,
-        tarballDir: 'dist'
       }
     ],
     [
