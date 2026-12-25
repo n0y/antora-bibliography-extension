@@ -3,6 +3,21 @@
   "version": "0.1.0",
   "description": "An Antora extension that renders cite:[] citations and bibliography::[] with a central bibliography per Antora repository.",
   "license": "MIT",
+  "author": {
+    "name": "Bertram Fey",
+    "url": "https://github.com/n0y"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/n0y/antora-bibliography-extension.git"
+  },
+  "homepage": "https://github.com/n0y/antora-bibliography-extension#readme",
+  "bugs": {
+    "url": "https://github.com/n0y/antora-bibliography-extension/issues"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/"
+  },
   "main": "lib/index.js",
   "exports": {
     ".": "./lib/index.js",
@@ -24,14 +39,18 @@
     "citations"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json",
+    "clean": "rimraf lib",
+    "build": "run-s clean build:compile",
+    "build:compile": "tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "run-s lint:*",
     "lint:oxlint": "oxlint src test",
     "lint:prettier": "prettier src test --check",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "run-s typecheck lint test build"
+    "check": "run-s typecheck lint test build",
+    "prepublishOnly": "run-s check && downdoc --prepublish",
+    "postpublish": "downdoc --postpublish"
   },
   "dependencies": {
     "citation-js": "0.9.0"
@@ -40,10 +59,12 @@
     "@antora/site-generator": "3.2.3",
     "@asciidoctor/core": "2.2.9",
     "@types/node": "26.6.11",
+    "downdoc": "1.1.0-stable",
     "npm-run-all2": "9.1.0",
     "oxlint": "1.98.0",
     "oxlint-tsgolint": "7.1.2000",
     "prettier": "^3.10.3",
+    "rimraf": "6.1.5",
     "tsc-alias": "^1.9.12",
     "typescript": "7.0.2",
     "vitest": "^5.1.2"

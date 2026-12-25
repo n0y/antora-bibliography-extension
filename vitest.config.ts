@@ -17,5 +17,7 @@ export default defineConfig({
         include: ["test/**/*.test.ts"],
         environment: "node",
         globalSetup: ["test/global-setup.ts"],
+    // The first citation of a test file starts citeproc, which takes a few seconds on a busy machine.
+    testTimeout: 20_000,
     },
 });
