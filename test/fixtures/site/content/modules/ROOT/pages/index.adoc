@@ -1,0 +1,5 @@
+= Index
+
+A citation cite:[Aa2017] and another one cite:[Bb2018].
+
+include::partial$chapter.adoc[]

@@ -1,0 +1,6 @@
+name: test
+title: Test
+version: ~
+asciidoc:
+  attributes:
+    bibliography-database: ./literatur.bib
