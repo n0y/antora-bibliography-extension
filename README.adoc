@@ -6,7 +6,7 @@ An https://antora.org[Antora] extension for citations and bibliographies in Asci
 It renders `cite:[]` macros and the `bibliography::[]` block macro from one central BibTeX file per Antora repository.
 Citations and the bibliography are formatted with https://github.com/citation-js/citation-js[citation-js] (CSL styles and locales).
 
-CAUTION: This project is under construction. Only the project scaffold exists so far (see <<status>>). Everything under <<usage>> describes the target behavior, not the current behavior.
+CAUTION: This project is under construction. Package 1 is implemented: single citations `cite:[<id>]`, the APA default, `bibliography-database` and `bibliography-locale` (see <<status>>). Everything else under <<usage>> describes the target behavior, not the current behavior.
 
 [#usage]
 == Usage (target behavior)
@@ -83,7 +83,7 @@ pnpm install
 pnpm run typecheck   # tsc, no output
 pnpm run lint        # oxlint (type-aware)
 pnpm test            # vitest
-pnpm run build       # tsc, writes lib/
+pnpm run build       # tsc, then tsc-alias (import aliases to relative paths), writes lib/
 pnpm run check       # all of the above, one after another
 ----
 
@@ -94,42 +94,107 @@ pnpm run check       # all of the above, one after another
 |Path |Content
 
 |`src/index.ts`
-|Antora extension (`antora.extensions` in the playbook). Entry point (`main` in `package.json`).
+|Antora extension (`antora.extensions` in the playbook). Entry point (`main` in `package.json`). Class `BibliographyAntoraExtension`: on `playbookBuilt` it adds the Asciidoctor extension to `asciidoc.extensions`, on `contentAggregated` it loads the bibliography of every component. The exported function `register` only creates the class.
 
 |`src/asciidoctor-extension.ts`
-|Asciidoctor extension (`cite:[]`, `bibliography::[]`). Exported as `antora-bibliography-extension/asciidoctor`.
+|Asciidoctor extension. Class `CitationExtension` (one per page): a preprocessor that reads the page header, plus the macros. The exported function `register` only creates the class. Exported as `antora-bibliography-extension/asciidoctor`. Both entry points stay in `src/`, because Antora loads the compiled files by their path.
 
-|`src/antora-types.ts`
-|The parts of the Antora and Asciidoctor APIs that the extension uses.
+|`src/macros/cite/`
+|The inline macro `cite:[]` (alias `@macro-cite`). Class `CiteMacro`. The block macro `bibliography::[]` will get `src/macros/bibliography/` (alias `@macro-bibliography`).
+
+|`src/common/bibliography/`
+|Everything that touches BibTeX and `citation-js` (alias `@bibliography`). `BibliographyCatalog` holds the parsed bibliography per component version, and `sharedCatalog` is the instance that the Antora and the Asciidoctor extension share. `BibliographyLoader` finds the file in the aggregated files of a component (`bibliography-database`, default `bibliography.bib`). `CitationRenderer` (interface `CitationRendering`) is the only place that formats a citation. `citation-js-module.d.ts` declares the parts of `citation-js` that are used.
+
+|`src/common/page/`
+|What is known about the page that is converted (alias `@page`). `PageHeader` reads the `bibliography-*` attributes in the header, `Settings` resolves style and locale (page header, then component attributes, then defaults), and `PageStates` keeps both per document and logs a problem once per page.
+
+|`src/common/helpers/`
+|Small helpers as classes with static methods (alias `@helpers`): `FilePaths`, `HtmlText`.
+
+|`src/common/types/`
+|Interfaces for the parts of the Antora and Asciidoctor.js APIs that the extension uses (alias `@typings`). The name `@types` is not available, because it is the npm scope of the type packages.
 
 |`test/`
-|vitest tests (`*.test.ts`). Test fixtures will go to `test/fixtures`.
+|vitest tests (`*.test.ts`) and `test/helpers.ts`. `test/fixtures/bibliography.bib` is the sample bibliography. `test/fixtures/site` is a small Antora site for the build test.
 
 |`lib/`
 |Build output of `pnpm run build`. Not under version control (`.gitignore`).
 |===
 
+=== Import aliases
+
+Imports across directories use aliases (`import {BibliographyCatalog} from "@bibliography/bibliography-catalog"`). Imports inside one directory stay relative (`./page-header`). The aliases are defined once, in `compilerOptions.paths` of `tsconfig.json`:
+
+[cols="2,3"]
+|===
+|Alias |Directory
+
+|`@bibliography/*`
+|`src/common/bibliography/*`
+
+|`@helpers/*`
+|`src/common/helpers/*`
+
+|`@page/*`
+|`src/common/page/*`
+
+|`@typings/*`
+|`src/common/types/*`
+
+|`@macro-cite/*`
+|`src/macros/cite/*`
+|===
+
+* The TypeScript compiler does not rewrite aliases in the emitted JavaScript, but Antora loads `lib/` with `require`. `pnpm run build` therefore runs `tsc-alias` after `tsc`, which replaces every alias in `lib/` with a relative path.
+* `vitest.config.ts` reads the same `paths` from `tsconfig.json`, so tests resolve the aliases like the compiler. There is no second list.
+* To add an alias: add a line to `paths` in `tsconfig.json`. Nothing else needs a change.
+
+=== Tests
+
+* `pnpm test` first compiles the project like `pnpm run build` (`test/global-setup.ts`), because `test/antora.test.ts` runs a real Antora build with the compiled extension from `lib/`. The test copies `test/fixtures/site/content` to a temporary git repository, because Antora only reads content from git.
+* The other tests convert AsciiDoc with Asciidoctor.js directly. `test/helpers.ts` registers the extension per page with the same context that Antora passes (`file.src`, `config.attributes`), so the tests see what Antora would run.
+* Each acceptance criterion has its own `describe` block named after it (for example `AE1: citation cite:[<identifier>]`).
+
 === Using the extension from another project
 
-During development and tests, a project references the extension by file path. Later it will reference the published npm package.
+During development and tests, a project references the extension by a link to the directory (`link:`, so that a rebuild takes effect without reinstalling). Later it will reference the published npm package. `degen-trainingsbuch` uses it this way (`pnpm add -D antora-bibliography-extension@link:../antora-bibliography-extension`).
 
 [source,json]
 ----
 {
   "devDependencies": {
-    "antora-bibliography-extension": "file:../antora-bibliography-extension"
+    "antora-bibliography-extension": "link:../antora-bibliography-extension"
   }
 }
 ----
 
+Then list it in the playbook. That is all: the extension adds its Asciidoctor part itself.
+
+[source,yaml]
+----
+antora:
+  extensions:
+    - antora-bibliography-extension
+----
+
 The extension must be built (`pnpm run build`) before the other project uses it, because Antora loads `lib/index.js`.
+
+=== Coding style
+
+* TypeScript code uses classes and information hiding wherever possible: state lives in `#private` fields, and helpers are `static #private` methods. Collaborators come in through the constructor (for example the catalog and the renderer), so tests can replace them.
+* The only plain functions are the ones that Antora requires as entry points (`register` in `src/index.ts` and in `src/asciidoctor-extension.ts`). They create the class that does the work and nothing more.
+* Pure types (`src/antora-types.ts`) are interfaces, not classes.
 
 === Things to know
 
 * Antora loads the extension with `require`, so the TypeScript is compiled to CommonJS in `lib/`.
 * Antora only accepts the Asciidoctor `register` function if its source starts with `function ...(registry`. The first parameter must be named `registry`, and a method shorthand does not work. A test in `test/smoke.test.ts` guards this, and the compiled `lib/asciidoctor-extension.js` was checked as well.
-* Attributes from `antora.yml` reach Asciidoctor as hard-set API attributes. A page header cannot override them unless the value ends with `@`. The extension reads `bibliography-style`, `bibliography-locale` and `bibliography-page` from the page header itself, so no `@` is needed (planned).
-* The bibliography file is usually in the repository root, outside `modules/`. It is therefore not part of Antora's content catalog. The extension reads it from the aggregated files in the `contentAggregated` event (planned).
+* Attributes from `antora.yml` reach Asciidoctor as hard-set API attributes. A page header cannot override them unless the value ends with `@`. The extension reads the `bibliography-*` attributes from the page header itself (a preprocessor, only the lines up to the first blank line), so no `@` is needed. This works for `bibliography-locale` now and will work for `bibliography-style` and `bibliography-page` when they are implemented.
+* The bibliography file is usually in the repository root, outside `modules/`. It is therefore not part of Antora's content catalog. The extension reads it from the aggregated files in the `contentAggregated` event.
+* A citation that cannot be rendered (unknown identifier, no bibliography) produces a warning through the Asciidoctor logger (Antora adds the page to it) and a placeholder `<span class="cite-unknown">[id?]</span>`. The tests for this belong to package 3.
+* `citation-js` falls back to `en-US` without notice when it does not know a locale. The extension checks the locale itself and warns.
+* `citation-js` ships the styles `apa`, `vancouver` and `harvard1`. APA writes `&` between authors in every locale. The locale test in `test/citation.test.ts` therefore uses `harvard1`, which writes `and` or `und`.
+* Asciidoctor treats two `+` in one paragraph as a passthrough. Citation groups (`cite:[a]+[b]`) and a line break (` +`) in the same paragraph need care. This is handled in package 2.
 * Language: project and code documentation in this directory is written in US English.
 
 [#status]
@@ -149,7 +214,7 @@ The extension must be built (`pnpm run build`) before the other project uses it,
 
 |Package 1
 |AE1 (single citation), AE5 (APA default), AE7 (`bibliography-database`), AE10 (`bibliography-locale`)
-|open
+|unit tests, implementation and integration test with `degen-trainingsbuch` done
 
 |Package 2
 |AE2 (locators), AE3 (citation groups), AE6 (`bibliography::[]`)
@@ -158,11 +223,9 @@ The extension must be built (`pnpm run build`) before the other project uses it,
 |Package 3
 |AE4, AE8, AE9, AE11, AE12 (defaults, style, bibliography page, warnings)
 |open
-
-|Phase 1d
-|Integration test with `degen-trainingsbuch`
-|open
 |===
+
+Every package has three steps: tests, implementation, and an integration test with a real build of `degen-trainingsbuch`. A package is done when all three are done.
 
 The acceptance criteria (AE1 to AE12) are tracked in the `TODO.adoc` in the parent directory.
 

@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from "vitest";
 import {register as registerAntoraExtension} from "../src/index";
 import {register as registerAsciidoctorExtension} from "../src/asciidoctor-extension";
-import type {AntoraExtensionContext} from "../src/antora-types";
+import type {AntoraExtensionContext} from "@typings/antora-types";
 
 // Same pattern as REGISTER_FUNCTION_RX in @antora/asciidoc-loader (lib/config/resolve-asciidoc-config.js).
 const ANTORA_REGISTER_FUNCTION_RX = /^(?:(?:function(?:\s+\w+)?\s*)?\(\s*registry\s*[,)])/;
