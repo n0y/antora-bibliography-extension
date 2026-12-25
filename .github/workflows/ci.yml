@@ -2,8 +2,6 @@ name: CI
 
 # lint, test and build on every push to the default branch and on every pull request.
 on:
-  push:
-    branches: [main]
   pull_request:
 
 permissions:
@@ -31,11 +29,6 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Lint
-        run: pnpm run lint
-
-      - name: Test
-        run: pnpm run test
-
-      - name: Build
-        run: pnpm run build
+      - run: pnpm run lint
+      - run: pnpm run test
+      - run: pnpm run build

@@ -1,6 +1,6 @@
 {
   "name": "antora-bibliography-extension",
-  "version": "0.1.0",
+  "version": "0.0.0-semantic-release",
   "description": "An Antora extension that renders cite:[] citations and bibliography::[] with a central bibliography per Antora repository.",
   "license": "MIT",
   "author": {
