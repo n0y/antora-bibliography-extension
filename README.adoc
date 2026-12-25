@@ -71,13 +71,35 @@ All options are AsciiDoc attributes. Set them in the `antora.yml` of an Antora r
 |`apa`
 
 |`bibliography-locale`
-|Language of the citations, for example `de-DE`
+|Language of the citations, for example `de-DE` or `uk-UA`. See <<locales>>. An unknown locale produces a warning, and `en-US` is used.
 |`en-US`
 
 |`bibliography-page`
 |Page that contains the `bibliography::[]` macro, as an https://docs.antora.org/antora/latest/page/resource-id-coordinates/[Antora resource ID]. If set, every citation links to its entry on that page. Without it, citations are not linked. See <<bibliography-page>>.
 |not set
 |===
+
+[#locales]
+==== Locales
+
+`citation-js` brings five locales. The others are available if the optional dependency `@manuscripts/csl-locales` is installed:
+
+[cols="1,4"]
+|===
+|Available |Locale codes
+
+|Always (from `citation-js`)
+|`en-US`, `de-DE`, `fr-FR`, `es-ES`, `nl-NL`
+
+|Only with `@manuscripts/csl-locales`
+|`af-ZA`, `ar`, `bg-BG`, `ca-AD`, `cs-CZ`, `cy-GB`, `da-DK`, `de-AT`, `de-CH`, `el-GR`, `en-GB`, `es-CL`, `es-MX`, `et-EE`, `eu`, `fa-IR`, `fi-FI`, `fr-CA`, `he-IL`, `hr-HR`, `hu-HU`, `id-ID`, `is-IS`, `it-IT`, `ja-JP`, `km-KH`, `ko-KR`, `la`, `lt-LT`, `lv-LV`, `mn-MN`, `nb-NO`, `nn-NO`, `pl-PL`, `pt-BR`, `pt-PT`, `ro-RO`, `ru-RU`, `sk-SK`, `sl-SI`, `sr-RS`, `sv-SE`, `th-TH`, `tr-TR`, `uk-UA`, `vi-VN`, `zh-CN`, `zh-TW`
+|===
+
+* `@manuscripts/csl-locales` is an `optionalDependency` of this package, so `npm install` and `pnpm install` install it by default. `npm install --omit=optional` leaves it out. Without it, a locale of the second row produces the warning for an unknown locale, and `en-US` is used.
+* The extension asks for a locale when a page uses it and registers it in `citation-js` once. Nothing is loaded for a page that uses one of the five locales of `citation-js`.
+* A code must be written as CSL writes it, with the region (`uk-UA`, not `uk`). A code that CSL does not have, such as `ru-UA`, is unknown (use `ru-RU` or `uk-UA`).
+* The locale data are the https://github.com/citation-style-language/locales[CSL locales] (license CC BY-SA 3.0). They are not part of this package. They come with `@manuscripts/csl-locales`, which has its own license.
+* `@manuscripts/csl-locales` is from 2022 and has 53 locales. The CSL repository has a few more, which are missing here.
 
 [#bibliography-page]
 ==== The bibliography page
@@ -102,7 +124,7 @@ A group (<a href="bibliography.html#cite-Aa2017" class="xref page">Aa, 2017</a>;
 * A bibliography page that does not exist produces a build warning, once for the component version (if it is set in `antora.yml`) or once for the page (if it is set in the page header). Citations are not linked then.
 * An unknown citation ID produces a build warning and a visible placeholder (`<span class="cite-unknown">[id?]</span>`) in the text. In a group, the known sources are rendered and each unknown one gets a placeholder.
 * An unsupported locator, or an addition to a source that is not `<locator>=<value>`, produces a build warning. The source is rendered without it.
-* An unknown locale produces a build warning (once per page), and `en-US` is used.
+* An unknown locale produces a build warning (once per page), and `en-US` is used. This includes a locale of the second row of <<locales>> if `@manuscripts/csl-locales` is not installed.
 
 === Not supported
 
@@ -147,7 +169,7 @@ pnpm run check       # all of the above, one after another
 |The block macro `bibliography::[]` (alias `@macro-bibliography`). `BibliographyMacro`.
 
 |`src/common/bibliography/`
-|Everything that touches BibTeX and `citation-js` (alias `@bibliography`). `BibliographyCatalog` holds the parsed bibliography per component version, and `sharedCatalog` is the instance that the Antora and the Asciidoctor extension share. `BibliographyLoader` finds the file in the aggregated files of a component (`bibliography-database`, default `bibliography.bib`). `CitationRenderer` (interface `CitationRendering`) is the only place that formats citations and the bibliography. `BibliographySorter` sorts entries by author. `citation-item.ts` has `CitationItem`, `Locator` and the CSL locator terms. `citation-js-module.d.ts` declares the parts of `citation-js` that are used.
+|Everything that touches BibTeX and `citation-js` (alias `@bibliography`). `BibliographyCatalog` holds the parsed bibliography per component version, and `sharedCatalog` is the instance that the Antora and the Asciidoctor extension share. `BibliographyLoader` finds the file in the aggregated files of a component (`bibliography-database`, default `bibliography.bib`). `CitationRenderer` (interface `CitationRendering`) is the only place that formats citations and the bibliography. `LocaleLibrary` finds the locales that `citation-js` does not bring, in the optional package `@manuscripts/csl-locales` (`NpmLocaleSource`). `BibliographySorter` sorts entries by author. `citation-item.ts` has `CitationItem`, `Locator` and the CSL locator terms. `citation-js-module.d.ts` declares the parts of `citation-js` that are used.
 
 |`src/common/page/`
 |What is known about the page that is converted (alias `@page`). `PageHeader` reads the `bibliography-*` attributes in the header, `Settings` is style, locale and bibliography page (page header, then component attributes, then defaults), `SettingsResolver` checks them (unknown locale or style, bibliography page not found), and `PageStates` keeps header and logged problems per document and logs a problem once per page. `BibliographyPageResolver` finds the bibliography page in the content catalog of Antora, and `BibliographyPageChecker` checks the bibliography page of every component version once per build.
@@ -277,11 +299,15 @@ The extension must be built (`pnpm run build`) before the other project uses it,
 |Package 3
 |AE4, AE8, AE9, AE11, AE12 (defaults, style, bibliography page, warnings)
 |unit tests, implementation and integration test with `degen-trainingsbuch` done
+
+|Package 4
+|AE13 (more locales from the optional dependency `@manuscripts/csl-locales`)
+|unit tests, implementation and integration test with `degen-trainingsbuch` done
 |===
 
 Every package has three steps: tests, implementation, and an integration test with a real build of `degen-trainingsbuch`. A package is done when all three are done.
 
-The acceptance criteria (AE1 to AE12) are tracked in the `TODO.adoc` in the parent directory.
+The acceptance criteria (AE1 to AE13) are tracked in the `TODO.adoc` in the parent directory.
 
 == License
 

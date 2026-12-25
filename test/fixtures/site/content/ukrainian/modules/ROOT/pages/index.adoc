@@ -1,0 +1,5 @@
+= Index
+
+Two authors cite:[Bb2018] and a locator cite:[Aa2017, page=4].
+
+bibliography::[]

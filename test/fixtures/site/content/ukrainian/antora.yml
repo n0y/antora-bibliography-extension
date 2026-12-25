@@ -1,0 +1,7 @@
+name: ukrainian
+title: Ukrainian
+version: ~
+asciidoc:
+  attributes:
+    bibliography-locale: uk-UA
+    bibliography-style: harvard1
