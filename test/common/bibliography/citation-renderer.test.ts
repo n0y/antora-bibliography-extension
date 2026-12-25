@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BibliographyCatalog } from '@bibliography/bibliography-catalog';
 import { CitationRenderer } from '@bibliography/citation-renderer';
+import { LocaleLibrary } from '@bibliography/locale-library';
 import { sampleBibliography } from '@test/helpers';
 
 const renderer = new CitationRenderer();
@@ -61,5 +62,40 @@ describe('CitationRenderer', () => {
     expect(renderer.isKnownStyle('harvard1')).toBe(true);
     expect(renderer.isKnownStyle('vancouver')).toBe(true);
     expect(renderer.isKnownStyle('no-such-style')).toBe(false);
+  });
+
+  describe('locales that citation-js does not bring (AE13)', () => {
+    it('knows the five locales of citation-js without the library', () => {
+      const withoutLibrary = new CitationRenderer(new LocaleLibrary({ get: () => undefined }));
+      for (const code of ['en-US', 'de-DE', 'fr-FR', 'es-ES', 'nl-NL']) {
+        expect(withoutLibrary.isKnownLocale(code), code).toBe(true);
+      }
+    });
+
+    it('does not know a locale of the library without the library', () => {
+      const withoutLibrary = new CitationRenderer(new LocaleLibrary({ get: () => undefined }));
+      expect(withoutLibrary.isKnownLocale('ja-JP')).toBe(false);
+    });
+
+    it('knows a locale of the library and renders with it', () => {
+      expect(renderer.isKnownLocale('uk-UA')).toBe(true);
+      const options = { style: 'harvard1', locale: 'uk-UA' };
+      expect(renderer.render(bibliography, [{ id: 'Bb2018' }], options)).toBe('(Bb і Cc, 2018)');
+      expect(renderer.render(bibliography, [{ id: 'Aa2017', locator: { label: 'page', value: '4' } }], options)).toBe('(Aa, 2017, с. 4)');
+    });
+
+    it('renders the conjunction of authors in the language of the locale', () => {
+      expect(renderer.isKnownLocale('ru-RU')).toBe(true);
+      expect(renderer.render(bibliography, [{ id: 'Bb2018' }], { style: 'harvard1', locale: 'ru-RU' })).toBe('(Bb и Cc, 2018)');
+    });
+
+    it('does not know a code that CSL does not have', () => {
+      expect(renderer.isKnownLocale('ru-UA')).toBe(false);
+    });
+
+    it('registers a locale once, however often it is asked', () => {
+      expect(renderer.isKnownLocale('pl-PL')).toBe(true);
+      expect(renderer.isKnownLocale('pl-PL')).toBe(true);
+    });
   });
 });

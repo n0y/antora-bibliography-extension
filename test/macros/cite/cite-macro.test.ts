@@ -411,6 +411,33 @@ describe('AE12: unknown identifier', () => {
   });
 });
 
+describe('AE13: locales from @manuscripts/csl-locales', () => {
+  it('renders with uk-UA from the attributes of the component without a warning', () => {
+    const { html, warnings, renderOptions } = convert('= Page\n\ncite:[Aa2017, page=4]', { attributes: { 'bibliography-locale': 'uk-UA' } });
+    expect(html).toContain('(Aa, 2017, с. 4)');
+    expect(renderOptions[0]).toMatchObject({ locale: 'uk-UA' });
+    expect(warnings).toEqual([]);
+  });
+
+  it('uses the language of the locale: the conjunction of authors is і in uk-UA and и in ru-RU', () => {
+    const attributes = { 'bibliography-style': 'harvard1' };
+    expect(convert('= Page\n:bibliography-locale: uk-UA\n\ncite:[Bb2018]', { attributes }).html).toContain('(Bb і Cc, 2018)');
+    expect(convert('= Page\n:bibliography-locale: ru-RU\n\ncite:[Bb2018]', { attributes }).html).toContain('(Bb и Cc, 2018)');
+  });
+
+  it('uses the locale in the bibliography as well', () => {
+    const { html, warnings } = convert('= Page\n:bibliography-locale: uk-UA\n:bibliography-style: harvard1\n\nbibliography::[]');
+    expect(html).toContain('<dt id="cite-Bb2018">(Bb і Cc, 2018)</dt>');
+    expect(warnings).toEqual([]);
+  });
+
+  it('still warns about a code that CSL does not have, such as ru-UA, and uses en-US', () => {
+    const { html, warnings } = convert('= Page\n\ncite:[Aa2017, page=4]', { attributes: { 'bibliography-locale': 'ru-UA' } });
+    expect(html).toContain('(Aa, 2017, p. 4)');
+    expect(warnings.filter((warning) => warning.includes('ru-UA'))).toHaveLength(1);
+  });
+});
+
 describe('AE11: a component without bibliography', () => {
   it('warns once per page and renders a placeholder for each citation', () => {
     const { html, warnings } = convert('= Page\n\ncite:[Aa2017] and cite:[Bb2018]', { bibliography: null });

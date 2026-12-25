@@ -16,6 +16,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
  * - `test`: the bibliography is named in antora.yml (`literatur.bib`), no bibliography page, style apa.
  * - `linked`: the default bibliography (`bibliography.bib`), a bibliography page, style harvard1.
  * - `broken`: no bibliography file and a bibliography page that does not exist.
+ * - `ukrainian`: the locale uk-UA, which citation-js does not bring (it comes from @manuscripts/csl-locales).
  */
 const require = createRequire(__filename);
 const generateSite = require('@antora/site-generator') as (args: string[], env?: NodeJS.ProcessEnv) => Promise<void>;
@@ -56,7 +57,7 @@ beforeAll(async () => {
       '  sources:',
       `    - url: ${yamlPath(contentDirectory)}`,
       '      branches: HEAD',
-      '      start_paths: test, linked, broken',
+      '      start_paths: test, linked, broken, ukrainian',
       'ui:',
       '  bundle:',
       `    url: ${yamlPath(join(fixtures, 'ui'))}`,
@@ -82,6 +83,7 @@ beforeAll(async () => {
     'linked/override.html',
     'linked/guide/guide.html',
     'broken/index.html',
+    'ukrainian/index.html',
   ]) {
     html[path] = page(path);
   }
@@ -151,6 +153,21 @@ describe('Antora build with the extension: component linked (default bibliograph
 
   it('finds the bibliography page of the component in the module ROOT from another module (AE9)', () => {
     expect(html['linked/guide/guide.html']).toContain(link('Aa2017', '(Aa, 2017)', '../bibliography.html'));
+  });
+});
+
+describe('Antora build with the extension: component ukrainian (locale from @manuscripts/csl-locales)', () => {
+  it('renders the citations in uk-UA without a warning (AE13)', () => {
+    expect(html['ukrainian/index.html']).toContain('Two authors (Bb і Cc, 2018) and a locator (Aa, 2017, с. 4).');
+    expect(html['ukrainian/index.html']).not.toContain('cite-unknown');
+  });
+
+  it('renders the bibliography in uk-UA (AE13)', () => {
+    expect(html['ukrainian/index.html']).toContain('<dt id="cite-Bb2018">(Bb і Cc, 2018)</dt>');
+  });
+
+  it('does not warn about the locale', () => {
+    expect(warnings.filter(({ msg }) => msg.includes('uk-UA'))).toEqual([]);
   });
 });
 

@@ -2,6 +2,7 @@ import Cite, { type Bibliography } from 'citation-js';
 import { HtmlText } from '@helpers/html-text';
 import type { CitationItem } from './citation-item';
 import { BibliographySorter } from './bibliography-sorter';
+import { LocaleLibrary } from './locale-library';
 
 export interface RenderOptions {
   /** Name of a citation style that citation-js provides, for example `apa`. */
@@ -27,13 +28,29 @@ export class CitationRenderer implements CitationRendering {
   static readonly DEFAULT_STYLE = 'apa';
   static readonly DEFAULT_LOCALE = 'en-US';
 
+  readonly #localeLibrary: LocaleLibrary;
+
+  /** @param localeLibrary - the locales that citation-js does not bring (it brings en-US, de-DE, fr-FR, es-ES and nl-NL) */
+  constructor(localeLibrary: LocaleLibrary = new LocaleLibrary()) {
+    this.#localeLibrary = localeLibrary;
+  }
+
   /** The id of the element of an entry in the rendered bibliography. A citation links to it (anchor). */
   static anchorOf(identifier: string): string {
     return `cite-${identifier}`;
   }
 
+  /**
+   * Whether the locale can be used: citation-js brings it, or the locale library has it. A locale of the library is
+   * registered in citation-js the first time it is asked for, so a locale must be checked before it is rendered with.
+   */
   isKnownLocale(locale: string): boolean {
-    return Cite.plugins.config.get('@csl').locales.has(locale);
+    const locales = Cite.plugins.config.get('@csl').locales;
+    if (locales.has(locale)) return true;
+    const data = this.#localeLibrary.find(locale);
+    if (data === undefined) return false;
+    locales.add(locale, data);
+    return true;
   }
 
   isKnownStyle(style: string): boolean {
