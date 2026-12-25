@@ -43,7 +43,7 @@ module.exports = {
       '@semantic-release/github',
       {
         assets: [
-          { path: 'dist/*.tgz', label: 'JS Library' },
+          { path: 'dist/*.tgz' },
           { path: 'CHANGELOG.md', label: 'Changelog' }
         ]
       }
