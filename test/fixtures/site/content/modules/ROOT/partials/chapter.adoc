@@ -1,1 +1,3 @@
 A citation in an included partial cite:[newell_motor_1991].
+
+A group of three sources in an included partial cite:[Aa2017]+[Bb2018]+[newell_motor_1991, page=7], then another one cite:[Aa2017]+[Bb2018]+[newell_motor_1991] in the same paragraph.

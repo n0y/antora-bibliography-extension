@@ -26,7 +26,9 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
-    "lint": "oxlint src test",
+    "lint": "run-s lint:*",
+    "lint:oxlint": "oxlint src test",
+    "lint:prettier": "prettier src test --check",
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "run-s typecheck lint test build"
@@ -41,6 +43,7 @@
     "npm-run-all2": "9.1.0",
     "oxlint": "1.98.0",
     "oxlint-tsgolint": "7.1.2000",
+    "prettier": "^3.10.3",
     "tsc-alias": "^1.9.12",
     "typescript": "7.0.2",
     "vitest": "^5.1.2"

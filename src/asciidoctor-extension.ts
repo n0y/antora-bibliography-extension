@@ -5,41 +5,51 @@
  * shorthand such as `register(registry, context)` is skipped with a warning, and the first parameter must be named
  * `registry`. The function therefore only creates the class that does the work.
  */
-import {type BibliographyCatalog, sharedCatalog} from "@bibliography/bibliography-catalog";
-import {CitationRenderer, type CitationRendering} from "@bibliography/citation-renderer";
-import {CiteMacro} from "@macro-cite/cite-macro";
-import {PageStates} from "@page/page-states";
-import type {AsciidoctorExtensionContext, AsciidoctorRegistry} from "@typings/antora-types";
+import { type BibliographyCatalog, sharedCatalog } from '@bibliography/bibliography-catalog';
+import { CitationRenderer, type CitationRendering } from '@bibliography/citation-renderer';
+import { PageStates } from '@page/page-states';
+import { SettingsResolver } from '@page/settings-resolver';
+import { BibliographyMacro } from '@macro-bibliography/bibliography-macro';
+import { CiteGroupGuard } from '@macro-cite/cite-group-guard';
+import { CiteMacro } from '@macro-cite/cite-macro';
+import type { AsciidoctorExtensionContext, AsciidoctorRegistry } from '@typings/antora-types';
 
 export interface CitationExtensionOptions {
-    /** The component version of the page that is converted. */
-    component: string;
-    version: string;
-    /** The attributes of the component (`asciidoc.attributes` of `antora.yml` merged with the playbook). */
-    componentAttributes?: Record<string, unknown>;
-    catalog?: BibliographyCatalog;
-    renderer?: CitationRendering;
+  /** The component version of the page that is converted. */
+  component: string;
+  version: string;
+  /** The attributes of the component (`asciidoc.attributes` of `antora.yml` merged with the playbook). */
+  componentAttributes?: Record<string, unknown>;
+  catalog?: BibliographyCatalog;
+  renderer?: CitationRendering;
 }
 
 /** The processors of one page conversion. Antora creates one per page. */
 export class CitationExtension {
-    readonly #pages = new PageStates();
-    readonly #cite: CiteMacro;
+  readonly #pages = new PageStates();
+  readonly #guard = new CiteGroupGuard();
+  readonly #cite: CiteMacro;
+  readonly #bibliography: BibliographyMacro;
 
-    constructor({component, version, componentAttributes, catalog = sharedCatalog, renderer = new CitationRenderer()}: CitationExtensionOptions) {
-        this.#cite = new CiteMacro({component, version, componentAttributes, catalog, renderer, pages: this.#pages});
-    }
+  constructor({ component, version, componentAttributes, catalog = sharedCatalog, renderer = new CitationRenderer() }: CitationExtensionOptions) {
+    const pages = this.#pages;
+    const settings = new SettingsResolver(componentAttributes, renderer, pages);
+    this.#cite = new CiteMacro({ component, version, catalog, renderer, pages, settings });
+    this.#bibliography = new BibliographyMacro({ component, version, catalog, renderer, pages, settings });
+  }
 
-    register(registry: AsciidoctorRegistry): void {
-        const pages = this.#pages;
-        registry.preprocessor(function () {
-            this.process((document, reader) => pages.readHeader(document, reader));
-        });
-        this.#cite.register(registry);
-    }
+  register(registry: AsciidoctorRegistry): void {
+    const pages = this.#pages;
+    registry.preprocessor(function () {
+      this.process((document, reader) => pages.readHeader(document, reader));
+    });
+    this.#guard.register(registry);
+    this.#cite.register(registry);
+    this.#bibliography.register(registry);
+  }
 }
 
 export function register(registry: AsciidoctorRegistry, context: AsciidoctorExtensionContext): void {
-    const {component, version} = context.file.src;
-    new CitationExtension({component, version, componentAttributes: context.config.attributes}).register(registry);
+  const { component, version } = context.file.src;
+  new CitationExtension({ component, version, componentAttributes: context.config.attributes }).register(registry);
 }

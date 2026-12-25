@@ -14,7 +14,9 @@
       "@helpers/*": ["./src/common/helpers/*"],
       "@page/*": ["./src/common/page/*"],
       "@typings/*": ["./src/common/types/*"],
-      "@macro-cite/*": ["./src/macros/cite/*"]
+      "@macro-cite/*": ["./src/macros/cite/*"],
+      "@macro-bibliography/*": ["./src/macros/bibliography/*"],
+      "@test/*": ["./test/*"]
     }
   },
   "include": ["src/**/*.ts", "test/**/*.ts", "vitest.config.ts"]

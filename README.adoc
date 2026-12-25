@@ -6,10 +6,12 @@ An https://antora.org[Antora] extension for citations and bibliographies in Asci
 It renders `cite:[]` macros and the `bibliography::[]` block macro from one central BibTeX file per Antora repository.
 Citations and the bibliography are formatted with https://github.com/citation-js/citation-js[citation-js] (CSL styles and locales).
 
-CAUTION: This project is under construction. Package 1 is implemented: single citations `cite:[<id>]`, the APA default, `bibliography-database` and `bibliography-locale` (see <<status>>). Everything else under <<usage>> describes the target behavior, not the current behavior.
+CAUTION: This project is under construction. Packages 1 and 2 are implemented: citations with locators and groups, the whole bibliography, the APA default, `bibliography-database` and `bibliography-locale` (see <<status>>). The attributes `bibliography-style` and `bibliography-page`, links from citations to the bibliography, and some of the warnings are not implemented yet. They are marked in <<usage>>.
 
 [#usage]
-== Usage (target behavior)
+== Usage
+
+The sections below describe the target behavior. Parts that are not implemented yet say so.
 
 === Citations
 
@@ -20,7 +22,11 @@ A citation with a locator cite:[Aa2017, page=42].
 Several sources in one citation cite:[Aa2017]+[Bb2018, chapter=3].
 ----
 
-* Locators are written as `<locator>=<value>`. Supported are at least `book`, `chapter`, `part`, `page` and `line`. How a locator is rendered depends on the citation style.
+* A source is the identifier of an entry in the bibliography (a BibTeX key). Whitespace around it is ignored.
+* A locator is written as `<locator>=<value>`, for example `page=42` or `page=12-15`. All CSL locators work: `book`, `chapter`, `column`, `figure`, `folio`, `issue`, `line`, `note`, `opus`, `page`, `paragraph`, `part`, `section`, `sub-verbo`, `verse` and `volume`. How a locator is rendered depends on the citation style and the locale (`p. 42` in English, `S. 42` in German). One locator per source.
+* A group is several sources joined by `]+[`. Each source can have its own locator. The group is rendered as one citation, for example `(Aa, 2017, p. 1; Bb & Cc, 2018)`. The style decides the order of the sources (APA sorts them alphabetically).
+* A group works anywhere in the text: in paragraphs, list items, table cells, admonitions and in included partials, also with three or more sources and with several groups in one paragraph.
+* `\cite:[...]` is not rendered (the backslash escapes the macro), and nothing in listing or literal blocks is rendered.
 * The default style is APA, the default locale is `en-US`.
 
 === Bibliography
@@ -30,7 +36,23 @@ Several sources in one citation cite:[Aa2017]+[Bb2018, chapter=3].
 bibliography::[]
 ----
 
-The block macro renders the whole bibliography (not only the cited entries), sorted alphabetically by author.
+The block macro renders the whole bibliography (not only the cited entries), sorted alphabetically by author (family name, then given name, year and title), as a definition list:
+
+[source,html]
+----
+<dl class="csl-bib-body">
+<dt id="cite-Aa2017">(Aa, 2017)</dt>
+<dd data-csl-entry-id="Aa2017" class="csl-entry">Aa, A. (2017). <i>The First Book</i>. First Publisher.</dd>
+...
+</dl>
+----
+
+* The term (`<dt>`) is the entry as a citation, exactly as `cite:[Aa2017]` shows it in the text (in the style and locale of the page). A reader can see at once which entry belongs to which citation.
+* The definition (`<dd>`) is the reference, as the style writes it in a bibliography.
+* The term has the id `cite-<identifier>`, so that a citation can link to it (the links are not implemented yet).
+* Two entries can have the same term, for example two sources by the same authors in the same year. A citation in the text looks the same for both, because the extension renders each citation on its own, without the disambiguation letters (`2021a`, `2021b`) that a style adds when both are cited together.
+
+A target (`bibliography::other[]`) is not supported. The macro warns and renders the whole bibliography.
 
 === Configuration
 
@@ -45,7 +67,7 @@ All options are AsciiDoc attributes. Set them in the `antora.yml` of an Antora r
 |`bibliography.bib` in the repository root
 
 |`bibliography-style`
-|Citation style. Any style that `citation-js` provides.
+|Citation style. Any style that `citation-js` provides. _Not implemented yet, `apa` is always used._
 |`apa`
 
 |`bibliography-locale`
@@ -53,15 +75,16 @@ All options are AsciiDoc attributes. Set them in the `antora.yml` of an Antora r
 |`en-US`
 
 |`bibliography-page`
-|Page that contains the `bibliography::[]` macro, as an https://docs.antora.org/antora/latest/page/resource-id-coordinates/[Antora resource ID]. If set, every citation links to its entry on that page. Without it, citations are not linked.
+|Page that contains the `bibliography::[]` macro, as an https://docs.antora.org/antora/latest/page/resource-id-coordinates/[Antora resource ID]. If set, every citation links to its entry on that page. Without it, citations are not linked. _Not implemented yet._
 |not set
 |===
 
 === Error handling
 
-* A missing or unreadable bibliography file, or a missing bibliography page, produces a build warning.
-* An unknown citation ID produces a build warning and a visible placeholder in the text.
-* An unknown locale produces a build warning.
+* A missing or unreadable bibliography file, or a missing bibliography page, produces a build warning. _Implemented for the bibliography file, not yet for the bibliography page._
+* An unknown citation ID produces a build warning and a visible placeholder (`<span class="cite-unknown">[id?]</span>`) in the text. In a group, the known sources are rendered and each unknown one gets a placeholder.
+* An unsupported locator, or an addition to a source that is not `<locator>=<value>`, produces a build warning. The source is rendered without it.
+* An unknown locale produces a build warning (once per page), and `en-US` is used.
 
 === Not supported
 
@@ -100,22 +123,25 @@ pnpm run check       # all of the above, one after another
 |Asciidoctor extension. Class `CitationExtension` (one per page): a preprocessor that reads the page header, plus the macros. The exported function `register` only creates the class. Exported as `antora-bibliography-extension/asciidoctor`. Both entry points stay in `src/`, because Antora loads the compiled files by their path.
 
 |`src/macros/cite/`
-|The inline macro `cite:[]` (alias `@macro-cite`). Class `CiteMacro`. The block macro `bibliography::[]` will get `src/macros/bibliography/` (alias `@macro-bibliography`).
+|The inline macro `cite:[]` (alias `@macro-cite`). `CiteMacro` renders it. `CitationParser` reads the text between the brackets (source, locator, group). `CiteGroupGuard` protects groups from the passthrough of Asciidoctor (see below).
+
+|`src/macros/bibliography/`
+|The block macro `bibliography::[]` (alias `@macro-bibliography`). `BibliographyMacro`.
 
 |`src/common/bibliography/`
-|Everything that touches BibTeX and `citation-js` (alias `@bibliography`). `BibliographyCatalog` holds the parsed bibliography per component version, and `sharedCatalog` is the instance that the Antora and the Asciidoctor extension share. `BibliographyLoader` finds the file in the aggregated files of a component (`bibliography-database`, default `bibliography.bib`). `CitationRenderer` (interface `CitationRendering`) is the only place that formats a citation. `citation-js-module.d.ts` declares the parts of `citation-js` that are used.
+|Everything that touches BibTeX and `citation-js` (alias `@bibliography`). `BibliographyCatalog` holds the parsed bibliography per component version, and `sharedCatalog` is the instance that the Antora and the Asciidoctor extension share. `BibliographyLoader` finds the file in the aggregated files of a component (`bibliography-database`, default `bibliography.bib`). `CitationRenderer` (interface `CitationRendering`) is the only place that formats citations and the bibliography. `BibliographySorter` sorts entries by author. `citation-item.ts` has `CitationItem`, `Locator` and the CSL locator terms. `citation-js-module.d.ts` declares the parts of `citation-js` that are used.
 
 |`src/common/page/`
-|What is known about the page that is converted (alias `@page`). `PageHeader` reads the `bibliography-*` attributes in the header, `Settings` resolves style and locale (page header, then component attributes, then defaults), and `PageStates` keeps both per document and logs a problem once per page.
+|What is known about the page that is converted (alias `@page`). `PageHeader` reads the `bibliography-*` attributes in the header, `Settings` is style and locale (page header, then component attributes, then defaults), `SettingsResolver` checks them (unknown locale), and `PageStates` keeps header and logged problems per document and logs a problem once per page.
 
 |`src/common/helpers/`
-|Small helpers as classes with static methods (alias `@helpers`): `FilePaths`, `HtmlText`.
+|Small helpers as classes with static methods (alias `@helpers`): `FilePaths`, `HtmlText`, `OpalNode`.
 
 |`src/common/types/`
 |Interfaces for the parts of the Antora and Asciidoctor.js APIs that the extension uses (alias `@typings`). The name `@types` is not available, because it is the npm scope of the type packages.
 
 |`test/`
-|vitest tests (`*.test.ts`) and `test/helpers.ts`. `test/fixtures/bibliography.bib` is the sample bibliography. `test/fixtures/site` is a small Antora site for the build test.
+|vitest tests (`*.test.ts`). The unit tests are in the same subdirectories as the sources they test (`test/common/bibliography/`, `test/common/page/`, `test/macros/cite/`, `test/macros/bibliography/`). The tests of the two entry points, `test/index.test.ts` and `test/smoke.test.ts`, and the build test `test/antora.test.ts` are in `test/`. `test/helpers.ts` converts a page the way Antora does, `test/fixtures/bibliography.bib` is the sample bibliography, and `test/fixtures/site` is a small Antora site for the build test.
 
 |`lib/`
 |Build output of `pnpm run build`. Not under version control (`.gitignore`).
@@ -123,7 +149,7 @@ pnpm run check       # all of the above, one after another
 
 === Import aliases
 
-Imports across directories use aliases (`import {BibliographyCatalog} from "@bibliography/bibliography-catalog"`). Imports inside one directory stay relative (`./page-header`). The aliases are defined once, in `compilerOptions.paths` of `tsconfig.json`:
+Imports across directories use aliases (`import \{BibliographyCatalog} from "@bibliography/bibliography-catalog"`). Imports inside one directory stay relative (`./page-header`). The aliases are defined once, in `compilerOptions.paths` of `tsconfig.json`:
 
 [cols="2,3"]
 |===
@@ -143,6 +169,12 @@ Imports across directories use aliases (`import {BibliographyCatalog} from "@bib
 
 |`@macro-cite/*`
 |`src/macros/cite/*`
+
+|`@macro-bibliography/*`
+|`src/macros/bibliography/*`
+
+|`@test/*`
+|`test/*` (helpers for the tests, for example `@test/helpers`)
 |===
 
 * The TypeScript compiler does not rewrite aliases in the emitted JavaScript, but Antora loads `lib/` with `require`. `pnpm run build` therefore runs `tsc-alias` after `tsc`, which replaces every alias in `lib/` with a relative path.
@@ -153,6 +185,7 @@ Imports across directories use aliases (`import {BibliographyCatalog} from "@bib
 
 * `pnpm test` first compiles the project like `pnpm run build` (`test/global-setup.ts`), because `test/antora.test.ts` runs a real Antora build with the compiled extension from `lib/`. The test copies `test/fixtures/site/content` to a temporary git repository, because Antora only reads content from git.
 * The other tests convert AsciiDoc with Asciidoctor.js directly. `test/helpers.ts` registers the extension per page with the same context that Antora passes (`file.src`, `config.attributes`), so the tests see what Antora would run.
+* A unit test lives in the test directory that mirrors the directory of its source (`src/macros/cite/cite-macro.ts` is tested in `test/macros/cite/cite-macro.test.ts`).
 * Each acceptance criterion has its own `describe` block named after it (for example `AE1: citation cite:[<identifier>]`).
 
 === Using the extension from another project
@@ -183,6 +216,8 @@ The extension must be built (`pnpm run build`) before the other project uses it,
 
 * TypeScript code uses classes and information hiding wherever possible: state lives in `#private` fields, and helpers are `static #private` methods. Collaborators come in through the constructor (for example the catalog and the renderer), so tests can replace them.
 * The only plain functions are the ones that Antora requires as entry points (`register` in `src/index.ts` and in `src/asciidoctor-extension.ts`). They create the class that does the work and nothing more.
+* Helpers without state are `abstract` classes with static methods (`FilePaths`, `HtmlText`, `OpalNode`, `BibliographySorter`, `CslLocators`, `CitationParser`). `abstract` prevents instances, so these classes need no constructor. The oxlint rule `typescript/no-extraneous-class` is off in `.oxlintrc.json`, because it asks for standalone functions instead.
+* The build does not emit type declarations (`.d.ts`): nothing imports types from this package, and the copies in `lib/` showed up as duplicated code in the IDE.
 * Pure types (`src/antora-types.ts`) are interfaces, not classes.
 
 === Things to know
@@ -194,7 +229,8 @@ The extension must be built (`pnpm run build`) before the other project uses it,
 * A citation that cannot be rendered (unknown identifier, no bibliography) produces a warning through the Asciidoctor logger (Antora adds the page to it) and a placeholder `<span class="cite-unknown">[id?]</span>`. The tests for this belong to package 3.
 * `citation-js` falls back to `en-US` without notice when it does not know a locale. The extension checks the locale itself and warns.
 * `citation-js` ships the styles `apa`, `vancouver` and `harvard1`. APA writes `&` between authors in every locale. The locale test in `test/citation.test.ts` therefore uses `harvard1`, which writes `and` or `und`.
-* Asciidoctor treats two `+` in one paragraph as a passthrough. Citation groups (`cite:[a]+[b]`) and a line break (` +`) in the same paragraph need care. This is handled in package 2.
+* Asciidoctor extracts text between two plus signs as a passthrough before it processes macros. A citation group, `cite:[a]+[b]+[c]`, has plus signs, so a group with three sources, two groups in one paragraph, or a group followed by another `+` lose their sources or swallow text. A preprocessor cannot fix this, because it does not see the included partials (the book has its citations there). `CiteGroupGuard` therefore uses a tree processor, which runs after the page and its includes are parsed and before the substitutions. It replaces the plus signs between the sources of a group by the control character `U+0001`, in every node that processes macros (paragraphs, list items, table cells, admonitions) and not in listing or literal blocks. The macro and the parser accept that character as a separator. A postprocessor turns the characters that are left (an escaped group) back into plus signs.
+* `OpalNode` changes the text of a node through the properties that Opal gives to the instance variables (`lines`, `text`, `subs`), because Asciidoctor.js has no API for it. It is the only class that depends on this. A group in a place that the tree processor does not reach (for example a section title) still works with two sources, but not with more.
 * Language: project and code documentation in this directory is written in US English.
 
 [#status]
@@ -218,7 +254,7 @@ The extension must be built (`pnpm run build`) before the other project uses it,
 
 |Package 2
 |AE2 (locators), AE3 (citation groups), AE6 (`bibliography::[]`)
-|open
+|unit tests, implementation and integration test with `degen-trainingsbuch` done
 
 |Package 3
 |AE4, AE8, AE9, AE11, AE12 (defaults, style, bibliography page, warnings)
