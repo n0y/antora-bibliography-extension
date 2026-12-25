@@ -43,6 +43,7 @@
     "clean": "rimraf lib",
     "build": "run-s clean build:compile",
     "build:compile": "tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json",
+    "release": "semantic-release",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "run-s lint:*",
     "lint:oxlint": "oxlint src test",
@@ -69,6 +70,7 @@
     "oxlint-tsgolint": "7.1.2000",
     "prettier": "^3.10.3",
     "rimraf": "6.1.5",
+    "semantic-release": "^26.0.3",
     "tsc-alias": "^1.9.12",
     "typescript": "7.0.2",
     "vitest": "^5.1.2"
