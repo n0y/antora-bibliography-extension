@@ -12,7 +12,9 @@ module.exports = {
       {
         releaseRules: [
           // additionally perform releases on "chore(build)" commits
-          {type: 'chore', scope: 'build', release: "patch"}
+          {type: 'chore', scope: 'patch', release: "patch"},
+          {type: 'chore', scope: 'minor', release: "minor"},
+          {type: 'chore', scope: 'major', release: "major"},
         ],
         parserOpts: {
           noteKeywords: ["BREAKING CHANGE", "BREAKING CHANGES"]
@@ -27,25 +29,19 @@ module.exports = {
       }
     ],
     [
-      '@semantic-release/npm',
-      {
-        npmPublish: false,
-        tarballDir: 'dist'
-      }
-    ],
-    [
-      '@semantic-release/github',
-      {
-        'assets': 'dist/*.tgz'
-      }
-    ],
-    [
       '@semantic-release/github',
       {
         assets: [
           { path: 'dist/*.tgz' },
           { path: 'CHANGELOG.md', label: 'Changelog' }
         ]
+      }
+    ],
+    [
+      '@semantic-release/npm',
+      {
+        npmPublish: true,
+        tarballDir: 'dist'
       }
     ],
     [
