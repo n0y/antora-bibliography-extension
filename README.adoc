@@ -273,6 +273,14 @@ The extension must be built (`pnpm run build`) before the other project uses it,
 * `OpalNode` changes the text of a node through the properties that Opal gives to the instance variables (`lines`, `text`, `subs`), because Asciidoctor.js has no API for it. It is the only class that depends on this. A group in a place that the tree processor does not reach (for example a section title) still works with two sources, but not with more.
 * Language: project and code documentation in this directory is written in US English.
 
+=== Continuous integration
+
+`.github/workflows/ci.yml` runs on every push to `main` and on every pull request. It has one job, `verify`. After `pnpm install --frozen-lockfile` on Node.js 24 it runs `pnpm run lint`, `pnpm run test` and `pnpm run build` one after another. The first step that fails stops the job. A new push to a pull request cancels the previous run of that pull request.
+
+* The version of pnpm is the one in the field `packageManager` of `package.json`. Change it there (and in your own pnpm) when you update pnpm.
+* `test` runs the build test (`test/antora.test.ts`), which needs `git`. It is installed on the GitHub runners.
+* The type check (`pnpm run typecheck`) is not a step of its own. `build` checks the types of `src/`, but not those of `test/`.
+
 === Publishing to npm
 
 The package is published to the official registry, https://www.npmjs.com, under the name `antora-bibliography-extension` (without a scope).
