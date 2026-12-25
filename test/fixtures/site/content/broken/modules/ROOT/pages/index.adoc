@@ -1,0 +1,3 @@
+= Index
+
+A component without a bibliography file cite:[Aa2017] and cite:[Bb2018].

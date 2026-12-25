@@ -1,0 +1,7 @@
+name: linked
+title: Linked
+version: ~
+asciidoc:
+  attributes:
+    bibliography-style: harvard1
+    bibliography-page: bibliography.adoc

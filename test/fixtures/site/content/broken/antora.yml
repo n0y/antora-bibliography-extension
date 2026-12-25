@@ -1,0 +1,6 @@
+name: broken
+title: Broken
+version: ~
+asciidoc:
+  attributes:
+    bibliography-page: missing.adoc

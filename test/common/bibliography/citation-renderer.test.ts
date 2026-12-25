@@ -55,4 +55,11 @@ describe('CitationRenderer', () => {
   it('throws for an unknown style, as citation-js does', () => {
     expect(() => renderer.render(bibliography, [{ id: 'Aa2017' }], { style: 'no-such-style', locale: 'en-US' })).toThrow('no-such-style');
   });
+
+  it('knows the styles of citation-js (AE8)', () => {
+    expect(renderer.isKnownStyle('apa')).toBe(true);
+    expect(renderer.isKnownStyle('harvard1')).toBe(true);
+    expect(renderer.isKnownStyle('vancouver')).toBe(true);
+    expect(renderer.isKnownStyle('no-such-style')).toBe(false);
+  });
 });

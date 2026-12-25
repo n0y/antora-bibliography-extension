@@ -1,17 +1,20 @@
 import type { BibliographyCatalog } from '@bibliography/bibliography-catalog';
 import type { CitationItem } from '@bibliography/citation-item';
-import type { CitationRendering } from '@bibliography/citation-renderer';
-import { HtmlText } from '@helpers/html-text';
+import { CitationRenderer, type CitationRendering } from '@bibliography/citation-renderer';
+import { PubUrls } from '@helpers/pub-urls';
 import type { PageStates } from '@page/page-states';
 import type { SettingsResolver } from '@page/settings-resolver';
 import type { AsciidoctorNode, AsciidoctorRegistry, InlineMacroDsl } from '@typings/antora-types';
 import { CiteGroupGuard } from './cite-group-guard';
+import { CitationLinker } from './citation-linker';
 import { CitationParser } from './citation-parser';
 
 export interface CiteMacroOptions {
   /** The component version of the page that is converted. */
   component: string;
   version: string;
+  /** The URL that the page is published at. Citations link relative to it. Undefined if Antora does not give it. */
+  pageUrl: string | undefined;
   catalog: BibliographyCatalog;
   renderer: CitationRendering;
   pages: PageStates;
@@ -36,8 +39,12 @@ export class CiteMacro {
     this.#options = options;
   }
 
+  /**
+   * The placeholder for a source that cannot be rendered. The identifier is not escaped here: Asciidoctor has escaped the
+   * special characters in the text of the page before the macro runs.
+   */
   static #placeholder(identifier: string): string {
-    return `<span class="cite-unknown">[${HtmlText.escape(identifier)}?]</span>`;
+    return `<span class="cite-unknown">[${identifier}?]</span>`;
   }
 
   register(registry: AsciidoctorRegistry): void {
@@ -50,14 +57,14 @@ export class CiteMacro {
   }
 
   #render(dsl: InlineMacroDsl, parent: AsciidoctorNode, content: string): unknown {
-    const { component, version, catalog, renderer, pages, settings } = this.#options;
+    const { component, version, catalog, pages } = this.#options;
     const document = parent.getDocument();
     const { items, problems } = CitationParser.parse(content);
     for (const problem of problems) pages.warnOnce(document, problem);
 
     const bibliography = catalog.get(component, version);
     if (!bibliography) {
-      pages.warnOnce(document, `Cannot render cite:[${content}]: there is no bibliography for this component`);
+      pages.warnOnce(document, `Cannot render citations: there is no bibliography for component ${component}`);
       return dsl.createInline(parent, 'quoted', items.map(({ id }) => CiteMacro.#placeholder(id)).join(' '));
     }
 
@@ -71,7 +78,20 @@ export class CiteMacro {
         placeholders.push(CiteMacro.#placeholder(item.id));
       }
     }
-    const rendered = known.length > 0 ? [renderer.render(bibliography, known, settings.resolve(document))] : [];
+    const rendered = known.length > 0 ? [this.#renderKnown(document, known)] : [];
     return dsl.createInline(parent, 'quoted', [...rendered, ...placeholders].join(' '));
+  }
+
+  /** The citation of sources that exist in the bibliography. A link to the bibliography page is added if there is one. */
+  #renderKnown(document: AsciidoctorNode, known: CitationItem[]): string {
+    const { component, version, catalog, renderer, settings, pageUrl } = this.#options;
+    const bibliography = catalog.get(component, version);
+    if (!bibliography) return '';
+    const resolved = settings.resolve(document);
+    const citation = renderer.render(bibliography, known, resolved);
+    const target = resolved.bibliographyPageUrl;
+    if (target === undefined) return citation;
+    const hrefOf = (identifier: string): string => `${PubUrls.relative(pageUrl, target)}#${CitationRenderer.anchorOf(identifier)}`;
+    return new CitationLinker(hrefOf, (item) => renderer.render(bibliography, [item], resolved)).link(citation, known);
   }
 }

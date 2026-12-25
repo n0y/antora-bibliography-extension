@@ -1,3 +1,4 @@
+import { AttributeValue } from '@helpers/attribute-value';
 import { FilePaths } from '@helpers/file-paths';
 import type { AntoraLogger, ContentBucket } from '@typings/antora-types';
 import type { BibliographyCatalog } from './bibliography-catalog';
@@ -17,21 +18,14 @@ export class BibliographyLoader {
     this.#logger = logger;
   }
 
-  static #nonEmptyString(value: unknown): string | undefined {
-    return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
-  }
-
   /**
    * The path of the bibliography file, relative to the Antora repository.
    * The attribute of the component wins over the attribute of the playbook. The default is `bibliography.bib`.
    */
   static databasePathOf(componentAttributes: Attributes | undefined, playbookAttributes: Attributes | undefined): string {
     const configured =
-      BibliographyLoader.#nonEmptyString(componentAttributes?.['bibliography-database']) ??
-      BibliographyLoader.#nonEmptyString(playbookAttributes?.['bibliography-database']);
-    if (configured === undefined) return BibliographyLoader.DEFAULT_DATABASE;
-    // A trailing @ makes an attribute soft-set in Asciidoctor. It is not part of the value.
-    return FilePaths.normalize(configured.replace(/@$/, ''));
+      AttributeValue.text(componentAttributes?.['bibliography-database']) ?? AttributeValue.text(playbookAttributes?.['bibliography-database']);
+    return configured === undefined ? BibliographyLoader.DEFAULT_DATABASE : FilePaths.normalize(configured);
   }
 
   load(contentAggregate: ContentBucket[], playbookAttributes: Attributes | undefined): void {
