@@ -6,12 +6,12 @@ An https://antora.org[Antora] extension for citations and bibliographies in Asci
 It renders `cite:[]` macros and the `bibliography::[]` block macro from one central BibTeX file per Antora repository.
 Citations and the bibliography are formatted with https://github.com/citation-js/citation-js[citation-js] (CSL styles and locales).
 
-CAUTION: This project is under construction. Packages 1 and 2 are implemented: citations with locators and groups, the whole bibliography, the APA default, `bibliography-database` and `bibliography-locale` (see <<status>>). The attributes `bibliography-style` and `bibliography-page`, links from citations to the bibliography, and some of the warnings are not implemented yet. They are marked in <<usage>>.
+NOTE: All acceptance criteria of the Antora extension are implemented (see <<status>>). The IntelliJ plugin is not part of this directory.
 
 [#usage]
 == Usage
 
-The sections below describe the target behavior. Parts that are not implemented yet say so.
+The sections below describe how the extension behaves.
 
 === Citations
 
@@ -49,7 +49,7 @@ The block macro renders the whole bibliography (not only the cited entries), sor
 
 * The term (`<dt>`) is the entry as a citation, exactly as `cite:[Aa2017]` shows it in the text (in the style and locale of the page). A reader can see at once which entry belongs to which citation.
 * The definition (`<dd>`) is the reference, as the style writes it in a bibliography.
-* The term has the id `cite-<identifier>`, so that a citation can link to it (the links are not implemented yet).
+* The term has the id `cite-<identifier>`, which is the target of the links from the citations (see `bibliography-page`).
 * Two entries can have the same term, for example two sources by the same authors in the same year. A citation in the text looks the same for both, because the extension renders each citation on its own, without the disambiguation letters (`2021a`, `2021b`) that a style adds when both are cited together.
 
 A target (`bibliography::other[]`) is not supported. The macro warns and renders the whole bibliography.
@@ -67,7 +67,7 @@ All options are AsciiDoc attributes. Set them in the `antora.yml` of an Antora r
 |`bibliography.bib` in the repository root
 
 |`bibliography-style`
-|Citation style. Any style that `citation-js` provides. _Not implemented yet, `apa` is always used._
+|Citation style. Any style that `citation-js` provides (`apa`, `vancouver`, `harvard1`). An unknown style produces a warning, and `apa` is used.
 |`apa`
 
 |`bibliography-locale`
@@ -75,13 +75,31 @@ All options are AsciiDoc attributes. Set them in the `antora.yml` of an Antora r
 |`en-US`
 
 |`bibliography-page`
-|Page that contains the `bibliography::[]` macro, as an https://docs.antora.org/antora/latest/page/resource-id-coordinates/[Antora resource ID]. If set, every citation links to its entry on that page. Without it, citations are not linked. _Not implemented yet._
+|Page that contains the `bibliography::[]` macro, as an https://docs.antora.org/antora/latest/page/resource-id-coordinates/[Antora resource ID]. If set, every citation links to its entry on that page. Without it, citations are not linked. See <<bibliography-page>>.
 |not set
 |===
 
+[#bibliography-page]
+==== The bibliography page
+
+With `bibliography-page`, every citation is a link to its entry (`<dt id="cite-<identifier>">`) on the bibliography page:
+
+[source,text]
+----
+See <a href="bibliography.html#cite-Aa2017" class="xref page">(Aa, 2017)</a>.
+A group (<a href="bibliography.html#cite-Aa2017" class="xref page">Aa, 2017</a>; <a href="bibliography.html#cite-Bb2018" class="xref page">Bb &#38; Cc, 2018</a>).
+----
+
+* The value is an Antora resource ID, for example `bibliography.adoc`, `guide:bibliography.adoc` or `other-component:ROOT:bibliography.adoc`.
+* A resource ID without module is resolved in the module of the page if it is set in the page header, and in the module `ROOT` if it is set in `antora.yml`. Without component it is the component of the page.
+* The links are relative to the page of the citation. On the bibliography page itself they are only the fragment (`#cite-Aa2017`).
+* A group links each source to its own entry. If the extension cannot find the text of a source in the rendered group (a numeric style may write `[1-3]`), the whole citation links to the first source.
+* An unknown identifier is not linked.
+
 === Error handling
 
-* A missing or unreadable bibliography file, or a missing bibliography page, produces a build warning. _Implemented for the bibliography file, not yet for the bibliography page._
+* A missing or unreadable bibliography file produces a build warning, once for the component. Every page of that component that cites also warns once that there is no bibliography, and its citations are rendered as placeholders.
+* A bibliography page that does not exist produces a build warning, once for the component version (if it is set in `antora.yml`) or once for the page (if it is set in the page header). Citations are not linked then.
 * An unknown citation ID produces a build warning and a visible placeholder (`<span class="cite-unknown">[id?]</span>`) in the text. In a group, the known sources are rendered and each unknown one gets a placeholder.
 * An unsupported locator, or an addition to a source that is not `<locator>=<value>`, produces a build warning. The source is rendered without it.
 * An unknown locale produces a build warning (once per page), and `en-US` is used.
@@ -117,13 +135,13 @@ pnpm run check       # all of the above, one after another
 |Path |Content
 
 |`src/index.ts`
-|Antora extension (`antora.extensions` in the playbook). Entry point (`main` in `package.json`). Class `BibliographyAntoraExtension`: on `playbookBuilt` it adds the Asciidoctor extension to `asciidoc.extensions`, on `contentAggregated` it loads the bibliography of every component. The exported function `register` only creates the class.
+|Antora extension (`antora.extensions` in the playbook). Entry point (`main` in `package.json`). Class `BibliographyAntoraExtension`: on `playbookBuilt` it adds the Asciidoctor extension to `asciidoc.extensions`, on `contentAggregated` it loads the bibliography of every component, and on `contentClassified` it checks the bibliography pages. The exported function `register` only creates the class.
 
 |`src/asciidoctor-extension.ts`
 |Asciidoctor extension. Class `CitationExtension` (one per page): a preprocessor that reads the page header, plus the macros. The exported function `register` only creates the class. Exported as `antora-bibliography-extension/asciidoctor`. Both entry points stay in `src/`, because Antora loads the compiled files by their path.
 
 |`src/macros/cite/`
-|The inline macro `cite:[]` (alias `@macro-cite`). `CiteMacro` renders it. `CitationParser` reads the text between the brackets (source, locator, group). `CiteGroupGuard` protects groups from the passthrough of Asciidoctor (see below).
+|The inline macro `cite:[]` (alias `@macro-cite`). `CiteMacro` renders it. `CitationParser` reads the text between the brackets (source, locator, group). `CitationLinker` turns a rendered citation into links to the bibliography page. `CiteGroupGuard` protects groups from the passthrough of Asciidoctor (see below).
 
 |`src/macros/bibliography/`
 |The block macro `bibliography::[]` (alias `@macro-bibliography`). `BibliographyMacro`.
@@ -132,16 +150,16 @@ pnpm run check       # all of the above, one after another
 |Everything that touches BibTeX and `citation-js` (alias `@bibliography`). `BibliographyCatalog` holds the parsed bibliography per component version, and `sharedCatalog` is the instance that the Antora and the Asciidoctor extension share. `BibliographyLoader` finds the file in the aggregated files of a component (`bibliography-database`, default `bibliography.bib`). `CitationRenderer` (interface `CitationRendering`) is the only place that formats citations and the bibliography. `BibliographySorter` sorts entries by author. `citation-item.ts` has `CitationItem`, `Locator` and the CSL locator terms. `citation-js-module.d.ts` declares the parts of `citation-js` that are used.
 
 |`src/common/page/`
-|What is known about the page that is converted (alias `@page`). `PageHeader` reads the `bibliography-*` attributes in the header, `Settings` is style and locale (page header, then component attributes, then defaults), `SettingsResolver` checks them (unknown locale), and `PageStates` keeps header and logged problems per document and logs a problem once per page.
+|What is known about the page that is converted (alias `@page`). `PageHeader` reads the `bibliography-*` attributes in the header, `Settings` is style, locale and bibliography page (page header, then component attributes, then defaults), `SettingsResolver` checks them (unknown locale or style, bibliography page not found), and `PageStates` keeps header and logged problems per document and logs a problem once per page. `BibliographyPageResolver` finds the bibliography page in the content catalog of Antora, and `BibliographyPageChecker` checks the bibliography page of every component version once per build.
 
 |`src/common/helpers/`
-|Small helpers as classes with static methods (alias `@helpers`): `FilePaths`, `HtmlText`, `OpalNode`.
+|Small helpers as classes with static methods (alias `@helpers`): `AttributeValue`, `FilePaths`, `HtmlText`, `OpalNode`, `PubUrls`.
 
 |`src/common/types/`
 |Interfaces for the parts of the Antora and Asciidoctor.js APIs that the extension uses (alias `@typings`). The name `@types` is not available, because it is the npm scope of the type packages.
 
 |`test/`
-|vitest tests (`*.test.ts`). The unit tests are in the same subdirectories as the sources they test (`test/common/bibliography/`, `test/common/page/`, `test/macros/cite/`, `test/macros/bibliography/`). The tests of the two entry points, `test/index.test.ts` and `test/smoke.test.ts`, and the build test `test/antora.test.ts` are in `test/`. `test/helpers.ts` converts a page the way Antora does, `test/fixtures/bibliography.bib` is the sample bibliography, and `test/fixtures/site` is a small Antora site for the build test.
+|vitest tests (`*.test.ts`). The unit tests are in the same subdirectories as the sources they test (`test/common/bibliography/`, `test/common/page/`, `test/macros/cite/`, `test/macros/bibliography/`). The tests of the two entry points, `test/index.test.ts` and `test/smoke.test.ts`, and the build test `test/antora.test.ts` are in `test/`. `test/helpers.ts` converts a page the way Antora does, `test/fixtures/bibliography.bib` is the sample bibliography, `test/fixtures/site` is a small Antora site with three components for the build test (`test`, `linked` and `broken`).
 
 |`lib/`
 |Build output of `pnpm run build`. Not under version control (`.gitignore`).
@@ -258,7 +276,7 @@ The extension must be built (`pnpm run build`) before the other project uses it,
 
 |Package 3
 |AE4, AE8, AE9, AE11, AE12 (defaults, style, bibliography page, warnings)
-|open
+|unit tests, implementation and integration test with `degen-trainingsbuch` done
 |===
 
 Every package has three steps: tests, implementation, and an integration test with a real build of `degen-trainingsbuch`. A package is done when all three are done.

@@ -38,7 +38,7 @@ export class BibliographyMacro {
     }
     const bibliography = catalog.get(component, version);
     if (!bibliography) {
-      pages.warnOnce(document, 'Cannot render bibliography::[]: there is no bibliography for this component');
+      pages.warnOnce(document, `Cannot render bibliography::[]: there is no bibliography for component ${component}`);
       return dsl.createBlock(parent, 'pass', '');
     }
     return dsl.createBlock(parent, 'pass', renderer.renderBibliography(bibliography, settings.resolve(document)));

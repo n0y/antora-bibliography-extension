@@ -1,0 +1,4 @@
+= Override
+:bibliography-style: apa
+
+The page header sets the style cite:[Bb2018].

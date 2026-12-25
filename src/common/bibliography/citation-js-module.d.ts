@@ -27,7 +27,7 @@ declare module 'citation-js' {
 
   interface CiteStatic {
     new (data?: string): Bibliography;
-    plugins: { config: { get(name: '@csl'): { locales: { has(locale: string): boolean } } } };
+    plugins: { config: { get(name: '@csl'): { locales: { has(locale: string): boolean }; styles: { has(style: string): boolean } } } };
   }
 
   const Cite: CiteStatic;

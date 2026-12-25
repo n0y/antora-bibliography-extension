@@ -30,6 +30,32 @@ export interface ContentBucket {
 export interface AntoraEvents {
   playbookBuilt: { playbook: Playbook };
   contentAggregated: { playbook: Playbook; contentAggregate: ContentBucket[] };
+  contentClassified: { contentCatalog: ContentCatalog };
+}
+
+/** What identifies a page that a reference is resolved against: the reference may leave out component, version and module. */
+export interface ResourceContext {
+  component: string;
+  version: string;
+  module: string;
+}
+
+/** A page of the content catalog. `pub.url` is the URL that the page is published at, relative to the root of the site. */
+export interface PageFile {
+  pub?: { url: string };
+}
+
+/** A component of the content catalog, with its versions and their AsciiDoc configuration. */
+export interface ComponentInfo {
+  name: string;
+  versions: { version: string; asciidoc?: { attributes?: Record<string, unknown> } }[];
+}
+
+/** The part of the content catalog of Antora that the extension uses. */
+export interface ContentCatalog {
+  /** The page that the reference (a resource ID) resolves to in the context, or undefined. */
+  resolvePage(reference: string, context: ResourceContext): PageFile | undefined;
+  getComponents(): ComponentInfo[];
 }
 
 export type AntoraEventName = keyof AntoraEvents;
@@ -89,7 +115,10 @@ export interface AsciidoctorRegistry {
 
 /** The context that Antora passes to `register(registry, context)` of a scoped Asciidoctor extension. */
 export interface AsciidoctorExtensionContext {
-  file: { src: { component: string; version: string; module: string; family: string; relative: string } };
-  contentCatalog?: unknown;
+  file: {
+    src: { component: string; version: string; module: string; family: string; relative: string };
+    pub?: { url: string };
+  };
+  contentCatalog?: ContentCatalog;
   config: { attributes?: Record<string, unknown> };
 }

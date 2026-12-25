@@ -1,0 +1,3 @@
+= Guide
+
+A citation in another module cite:[Aa2017].

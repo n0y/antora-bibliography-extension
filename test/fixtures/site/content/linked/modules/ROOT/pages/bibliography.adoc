@@ -1,0 +1,5 @@
+= Bibliography
+
+A citation on the bibliography page itself cite:[Bb2018].
+
+bibliography::[]

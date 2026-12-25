@@ -9,6 +9,7 @@ import type { AntoraExtensionContext, AntoraLogger } from '@typings/antora-types
 import { type BibliographyCatalog, sharedCatalog } from '@bibliography/bibliography-catalog';
 import { BibliographyLoader } from '@bibliography/bibliography-loader';
 import { FilePaths } from '@helpers/file-paths';
+import { BibliographyPageChecker } from '@page/bibliography-page-checker';
 
 export interface BibliographyExtensionConfig {
   [option: string]: unknown;
@@ -41,6 +42,7 @@ export class BibliographyAntoraExtension {
   /** Subscribes to the Antora events. */
   activate(): void {
     const loader = new BibliographyLoader(this.#catalog, this.#logger);
+    const pageChecker = new BibliographyPageChecker(this.#logger);
     const extensionPath = FilePaths.normalize(BibliographyAntoraExtension.#ASCIIDOCTOR_EXTENSION_PATH);
 
     this.#context.on('playbookBuilt', ({ playbook }) => {
@@ -53,6 +55,10 @@ export class BibliographyAntoraExtension {
 
     this.#context.on('contentAggregated', ({ playbook, contentAggregate }) => {
       loader.load(contentAggregate, playbook.asciidoc?.attributes);
+    });
+
+    this.#context.on('contentClassified', ({ contentCatalog }) => {
+      pageChecker.check(contentCatalog);
     });
   }
 }

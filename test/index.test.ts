@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { register } from '../src';
 import { sharedCatalog } from '@bibliography/bibliography-catalog';
 import type { AntoraEventName, AntoraEvents, AntoraExtensionContext, AntoraListener, Playbook } from '@typings/antora-types';
-import { sampleBibliography } from './helpers';
+import { sampleBibliography, FakeContentCatalog } from './helpers';
 
 function createContext() {
   const listeners = new Map<AntoraEventName, AntoraListener<AntoraEventName>[]>();
@@ -17,6 +17,18 @@ function createContext() {
   };
   return { context, emit, logger };
 }
+
+const component = (attributes?: Record<string, unknown>) => ({
+  name: 'book',
+  versions: [{ version: '1.0', ...(attributes && { asciidoc: { attributes } }) }],
+});
+
+const emitClassified = async (contentCatalog: FakeContentCatalog) => {
+  const { context, emit, logger } = createContext();
+  register.call(context, { config: {} });
+  await emit('contentClassified', { contentCatalog });
+  return logger;
+};
 
 describe('Antora extension', () => {
   it('adds the Asciidoctor extension to the playbook when the playbook is built', async () => {
@@ -64,5 +76,34 @@ describe('Antora extension', () => {
     await emit('contentAggregated', { playbook: {}, contentAggregate: [{ name: 'book', version: '1.0', files: [] }] });
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('bibliography.bib'));
     expect(sharedCatalog.get('book', '1.0')).toBeUndefined();
+  });
+
+  describe('bibliography page of a component (AE9, AE11)', () => {
+    it('warns once per component version if the bibliography page does not exist', async () => {
+      const logger = await emitClassified(new FakeContentCatalog({}, [component({ 'bibliography-page': 'missing.adoc' })]));
+      expect(logger.warn).toHaveBeenCalledTimes(1);
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('missing.adoc'));
+      expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('book'));
+    });
+
+    it('does not warn if the bibliography page exists in the module ROOT', async () => {
+      const logger = await emitClassified(
+        new FakeContentCatalog({ 'book:ROOT:bibliography.adoc': '/book/1.0/bibliography.html' }, [component({ 'bibliography-page': 'bibliography.adoc' })]),
+      );
+      expect(logger.warn).not.toHaveBeenCalled();
+    });
+
+    it('does not warn for a component without a bibliography page', async () => {
+      const logger = await emitClassified(new FakeContentCatalog({}, [component({ 'bibliography-locale': 'de-DE' }), component()]));
+      expect(logger.warn).not.toHaveBeenCalled();
+    });
+
+    it('accepts a module and a component in the resource ID', async () => {
+      const pages = { 'book:guide:bibliography.adoc': '/book/1.0/guide/bibliography.html', 'other:ROOT:bibliography.adoc': '/other/1.0/bibliography.html' };
+      const catalog = (page: string) => new FakeContentCatalog(pages, [component({ 'bibliography-page': page })]);
+      expect((await emitClassified(catalog('guide:bibliography.adoc'))).warn).not.toHaveBeenCalled();
+      expect((await emitClassified(catalog('other:ROOT:bibliography.adoc'))).warn).not.toHaveBeenCalled();
+      expect((await emitClassified(catalog('guide:other.adoc'))).warn).toHaveBeenCalledTimes(1);
+    });
   });
 });

@@ -14,6 +14,8 @@ export interface RenderOptions {
 export interface CitationRendering {
   /** Whether the locale is known. citation-js itself silently falls back to en-US for an unknown locale. */
   isKnownLocale(locale: string): boolean;
+  /** Whether the style is known. citation-js throws for an unknown style. */
+  isKnownStyle(style: string): boolean;
   /** Renders one citation (all items together) as HTML. Throws if an identifier or the style is unknown. */
   render(bibliography: Bibliography, items: CitationItem[], options: RenderOptions): string;
   /** Renders all entries of the bibliography, sorted by author, as a definition list: the citation, then the reference. */
@@ -32,6 +34,10 @@ export class CitationRenderer implements CitationRendering {
 
   isKnownLocale(locale: string): boolean {
     return Cite.plugins.config.get('@csl').locales.has(locale);
+  }
+
+  isKnownStyle(style: string): boolean {
+    return Cite.plugins.config.get('@csl').styles.has(style);
   }
 
   render(bibliography: Bibliography, items: CitationItem[], { style, locale }: RenderOptions): string {
