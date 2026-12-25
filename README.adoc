@@ -1,0 +1,171 @@
+= antora-bibliography-extension
+:toc:
+:toclevels: 2
+
+An https://antora.org[Antora] extension for citations and bibliographies in AsciiDoc.
+It renders `cite:[]` macros and the `bibliography::[]` block macro from one central BibTeX file per Antora repository.
+Citations and the bibliography are formatted with https://github.com/citation-js/citation-js[citation-js] (CSL styles and locales).
+
+CAUTION: This project is under construction. Only the project scaffold exists so far (see <<status>>). Everything under <<usage>> describes the target behavior, not the current behavior.
+
+[#usage]
+== Usage (target behavior)
+
+=== Citations
+
+[source,asciidoc]
+----
+A single citation cite:[Aa2017].
+A citation with a locator cite:[Aa2017, page=42].
+Several sources in one citation cite:[Aa2017]+[Bb2018, chapter=3].
+----
+
+* Locators are written as `<locator>=<value>`. Supported are at least `book`, `chapter`, `part`, `page` and `line`. How a locator is rendered depends on the citation style.
+* The default style is APA, the default locale is `en-US`.
+
+=== Bibliography
+
+[source,asciidoc]
+----
+bibliography::[]
+----
+
+The block macro renders the whole bibliography (not only the cited entries), sorted alphabetically by author.
+
+=== Configuration
+
+All options are AsciiDoc attributes. Set them in the `antora.yml` of an Antora repository (`asciidoc.attributes`) or, with higher priority, in the header of a page.
+
+[cols="2,3,2"]
+|===
+|Attribute |Meaning |Default
+
+|`bibliography-database`
+|Path of the BibTeX file, relative to the Antora repository
+|`bibliography.bib` in the repository root
+
+|`bibliography-style`
+|Citation style. Any style that `citation-js` provides.
+|`apa`
+
+|`bibliography-locale`
+|Language of the citations, for example `de-DE`
+|`en-US`
+
+|`bibliography-page`
+|Page that contains the `bibliography::[]` macro, as an https://docs.antora.org/antora/latest/page/resource-id-coordinates/[Antora resource ID]. If set, every citation links to its entry on that page. Without it, citations are not linked.
+|not set
+|===
+
+=== Error handling
+
+* A missing or unreadable bibliography file, or a missing bibliography page, produces a build warning.
+* An unknown citation ID produces a build warning and a visible placeholder in the text.
+* An unknown locale produces a build warning.
+
+=== Not supported
+
+Compared to https://github.com/asciidoctor/asciidoctor-bibliography[asciidoctor-bibliography] (Ruby): TeX mode, several databases, several bibliographies per document, `prefix`, `suffix` and `text` attributes, `fullcite`, custom sorting and `.csl` files by path.
+
+[#development]
+== Development
+
+=== Requirements
+
+* Node.js 20 or later (developed with 24)
+* https://pnpm.io[pnpm]
+
+=== Setup and commands
+
+[source,shell]
+----
+pnpm install
+pnpm run typecheck   # tsc, no output
+pnpm run lint        # oxlint (type-aware)
+pnpm test            # vitest
+pnpm run build       # tsc, writes lib/
+pnpm run check       # all of the above, one after another
+----
+
+=== Project layout
+
+[cols="2,5"]
+|===
+|Path |Content
+
+|`src/index.ts`
+|Antora extension (`antora.extensions` in the playbook). Entry point (`main` in `package.json`).
+
+|`src/asciidoctor-extension.ts`
+|Asciidoctor extension (`cite:[]`, `bibliography::[]`). Exported as `antora-bibliography-extension/asciidoctor`.
+
+|`src/antora-types.ts`
+|The parts of the Antora and Asciidoctor APIs that the extension uses.
+
+|`test/`
+|vitest tests (`*.test.ts`). Test fixtures will go to `test/fixtures`.
+
+|`lib/`
+|Build output of `pnpm run build`. Not under version control (`.gitignore`).
+|===
+
+=== Using the extension from another project
+
+During development and tests, a project references the extension by file path. Later it will reference the published npm package.
+
+[source,json]
+----
+{
+  "devDependencies": {
+    "antora-bibliography-extension": "file:../antora-bibliography-extension"
+  }
+}
+----
+
+The extension must be built (`pnpm run build`) before the other project uses it, because Antora loads `lib/index.js`.
+
+=== Things to know
+
+* Antora loads the extension with `require`, so the TypeScript is compiled to CommonJS in `lib/`.
+* Antora only accepts the Asciidoctor `register` function if its source starts with `function ...(registry`. The first parameter must be named `registry`, and a method shorthand does not work. A test in `test/smoke.test.ts` guards this, and the compiled `lib/asciidoctor-extension.js` was checked as well.
+* Attributes from `antora.yml` reach Asciidoctor as hard-set API attributes. A page header cannot override them unless the value ends with `@`. The extension reads `bibliography-style`, `bibliography-locale` and `bibliography-page` from the page header itself, so no `@` is needed (planned).
+* The bibliography file is usually in the repository root, outside `modules/`. It is therefore not part of Antora's content catalog. The extension reads it from the aggregated files in the `contentAggregated` event (planned).
+* Language: project and code documentation in this directory is written in US English.
+
+[#status]
+== Status
+
+[cols="1,3,1"]
+|===
+|Step |Content |State
+
+|Phase 1a
+|Analysis of Antora, `citation-js` and Asciidoctor.js
+|done
+
+|Phase 1b
+|Project scaffold: build, lint, test, entry points, smoke tests
+|done
+
+|Package 1
+|AE1 (single citation), AE5 (APA default), AE7 (`bibliography-database`), AE10 (`bibliography-locale`)
+|open
+
+|Package 2
+|AE2 (locators), AE3 (citation groups), AE6 (`bibliography::[]`)
+|open
+
+|Package 3
+|AE4, AE8, AE9, AE11, AE12 (defaults, style, bibliography page, warnings)
+|open
+
+|Phase 1d
+|Integration test with `degen-trainingsbuch`
+|open
+|===
+
+The acceptance criteria (AE1 to AE12) are tracked in the `TODO.adoc` in the parent directory.
+
+== License
+
+MIT, see the link:LICENSE[LICENSE] file.
