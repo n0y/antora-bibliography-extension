@@ -66,10 +66,8 @@ export type AntoraListener<Event extends AntoraEventName> = (variables: AntoraEv
 export interface AsciidoctorNode {
   getDocument(): AsciidoctorNode;
   getLogger(): AntoraLogger;
-}
-
-export interface AsciidoctorReader {
-  getLines(): string[];
+  /** The value of an attribute, for the document as it is at the position of the node. Undefined if not set. */
+  getAttribute(name: string): unknown;
 }
 
 /** `this` of the block that defines an inline macro (the Asciidoctor extension DSL). */
@@ -87,15 +85,10 @@ export interface BlockMacroDsl {
   createBlock(parent: AsciidoctorNode, context: 'pass', content: string, attributes?: Record<string, unknown>): unknown;
 }
 
-export interface PreprocessorDsl {
-  process(handler: (document: AsciidoctorNode, reader: AsciidoctorReader) => AsciidoctorReader | undefined): void;
-}
-
 /** The registry of Asciidoctor.js to which the extension adds its processors. */
 export interface AsciidoctorRegistry {
   inlineMacro(name: string, block: (this: InlineMacroDsl) => void): unknown;
   blockMacro(block: (this: BlockMacroDsl) => void): unknown;
-  preprocessor(block: (this: PreprocessorDsl) => void): unknown;
 }
 
 /** The context that Antora passes to `register(registry, context)` of a scoped Asciidoctor extension. */

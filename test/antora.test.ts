@@ -137,7 +137,7 @@ describe('Antora build with the extension: component linked (default bibliograph
     expect(html['linked/bibliography.html']).toContain('<dt id="cite-Bb2018">(Bb and Cc, 2018)</dt>');
   });
 
-  it('lets the page header override the style (AE8)', () => {
+  it('lets the page override a soft-set style, but not a hard-set bibliography page (AE8, AE9)', () => {
     expect(html['linked/override.html']).toContain(link('Bb2018', '(Bb &#38; Cc, 2018)'));
   });
 

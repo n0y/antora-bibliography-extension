@@ -59,10 +59,6 @@ export class CitationExtension {
   }
 
   register(registry: AsciidoctorRegistry): void {
-    const pages = this.#pages;
-    registry.preprocessor(function () {
-      this.process((document, reader) => pages.readHeader(document, reader));
-    });
     this.#cite.register(registry);
     this.#bibliography.register(registry);
   }
