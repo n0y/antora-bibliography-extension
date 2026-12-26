@@ -63,8 +63,8 @@ export interface ConvertResult {
   warnings: string[];
   /** The options with which the extension called the renderer, one entry per rendered citation. */
   renderOptions: RenderOptions[];
-  /** The citation items that the extension passed to the renderer, one entry per rendered citation. */
-  renderedItems: CitationItem[][];
+  /** The citation item that the extension passed to the renderer, one entry per rendered citation. */
+  renderedItems: CitationItem[];
   /** The options with which the extension called the renderer for the bibliography, one entry per bibliography. */
   bibliographyOptions: RenderOptions[];
 }
