@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The version of pnpm is the one in the field `packageManager` of package.json.
       - uses: pnpm/action-setup@v4
