@@ -1,12 +1,12 @@
+import type { Bibliography } from 'citation-js';
 import type { BibliographyCatalog } from '@bibliography/bibliography-catalog';
 import type { CitationItem } from '@bibliography/citation-item';
 import { CitationRenderer, type CitationRendering } from '@bibliography/citation-renderer';
+import { HtmlText } from '@helpers/html-text';
 import { PubUrls } from '@helpers/pub-urls';
 import type { PageStates } from '@page/page-states';
 import type { SettingsResolver } from '@page/settings-resolver';
 import type { AsciidoctorNode, AsciidoctorRegistry, InlineMacroDsl } from '@typings/antora-types';
-import { CiteGroupGuard } from './cite-group-guard';
-import { CitationLinker } from './citation-linker';
 import { CitationParser } from './citation-parser';
 
 export interface CiteMacroOptions {
@@ -21,14 +21,14 @@ export interface CiteMacroOptions {
   settings: SettingsResolver;
 }
 
-/** The inline macro `cite:[<identifier>]`, with a locator and as a group of sources. */
+/** The inline macro `cite:[<identifier>]`, optionally with a locator. A citation names exactly one source. */
 export class CiteMacro {
   /**
-   * `cite:[<content>]`, where the content is one source or a group of sources separated by `]+[`. The separator is a
-   * plus sign, its entity (Asciidoctor replaces a plus sign by the entity in some places) or the control character of
-   * the group guard. The empty group stands for the target (`cite:target[...]`), which is not supported.
+   * `cite:[<attributes>]`. Asciidoctor parses the attributes (identifier and locator). The empty group stands for the
+   * target (`cite:target[...]`), which is not supported. A custom pattern is needed, because the short format of
+   * Asciidoctor.js only accepts content without whitespace.
    */
-  static readonly #CITE_RX = new RegExp(String.raw`\\?cite:()\[([^\]]*(?:\](?:\+|&#43;|${CiteGroupGuard.SEPARATOR})\[[^\]]*)*)\]`);
+  static readonly #CITE_RX = /\\?cite:()\[([^\]]*)\]/;
 
   /** A BibTeX key: no whitespace, comma, equals sign, brackets, braces, quotes, hash, percent, tilde or backslash. */
   static readonly #IDENTIFIER_RX = /^[^\s,=[\]{}"'#%~\\()]+$/;
@@ -48,50 +48,40 @@ export class CiteMacro {
   }
 
   register(registry: AsciidoctorRegistry): void {
-    const render = (dsl: InlineMacroDsl, parent: AsciidoctorNode, content: string) => this.#render(dsl, parent, content);
+    const render = (dsl: InlineMacroDsl, parent: AsciidoctorNode, attributes: Record<string, unknown>) => this.#render(dsl, parent, attributes);
     registry.inlineMacro('cite', function () {
       this.match(CiteMacro.#CITE_RX);
-      this.parseContentAs('text');
-      this.process((parent, _target, attributes) => render(this, parent, attributes.text ?? ''));
+      this.process((parent, _target, attributes) => render(this, parent, attributes));
     });
   }
 
-  #render(dsl: InlineMacroDsl, parent: AsciidoctorNode, content: string): unknown {
+  #render(dsl: InlineMacroDsl, parent: AsciidoctorNode, attributes: Record<string, unknown>): unknown {
     const { component, version, catalog, pages } = this.#options;
     const document = parent.getDocument();
-    const { items, problems } = CitationParser.parse(content);
+    const { item, problems } = CitationParser.parse(attributes);
     for (const problem of problems) pages.warnOnce(document, problem);
+    if (!item) return dsl.createInline(parent, 'quoted', CiteMacro.#placeholder(''));
 
     const bibliography = catalog.get(component, version);
     if (!bibliography) {
       pages.warnOnce(document, `Cannot render citations: there is no bibliography for component ${component}`);
-      return dsl.createInline(parent, 'quoted', items.map(({ id }) => CiteMacro.#placeholder(id)).join(' '));
+      return dsl.createInline(parent, 'quoted', CiteMacro.#placeholder(item.id));
     }
-
-    const known: CitationItem[] = [];
-    const placeholders: string[] = [];
-    for (const item of items) {
-      if (CiteMacro.#IDENTIFIER_RX.test(item.id) && bibliography.data.some((entry) => entry.id === item.id)) {
-        known.push(item);
-      } else {
-        pages.warnOnce(document, `Unknown citation identifier '${item.id}'`);
-        placeholders.push(CiteMacro.#placeholder(item.id));
-      }
+    if (!CiteMacro.#IDENTIFIER_RX.test(item.id) || !bibliography.data.some((entry) => entry.id === item.id)) {
+      pages.warnOnce(document, `Unknown citation identifier '${item.id}'`);
+      return dsl.createInline(parent, 'quoted', CiteMacro.#placeholder(item.id));
     }
-    const rendered = known.length > 0 ? [this.#renderKnown(document, known)] : [];
-    return dsl.createInline(parent, 'quoted', [...rendered, ...placeholders].join(' '));
+    return dsl.createInline(parent, 'quoted', this.#renderKnown(document, bibliography, item));
   }
 
-  /** The citation of sources that exist in the bibliography. A link to the bibliography page is added if there is one. */
-  #renderKnown(document: AsciidoctorNode, known: CitationItem[]): string {
-    const { component, version, catalog, renderer, settings, pageUrl } = this.#options;
-    const bibliography = catalog.get(component, version);
-    if (!bibliography) return '';
+  /** The citation of a source that exists in the bibliography, as a link to its entry if there is a bibliography page. */
+  #renderKnown(document: AsciidoctorNode, bibliography: Bibliography, item: CitationItem): string {
+    const { renderer, settings, pageUrl } = this.#options;
     const resolved = settings.resolve(document);
-    const citation = renderer.render(bibliography, known, resolved);
+    const citation = renderer.render(bibliography, item, resolved);
     const target = resolved.bibliographyPageUrl;
     if (target === undefined) return citation;
-    const hrefOf = (identifier: string): string => `${PubUrls.relative(pageUrl, target)}#${CitationRenderer.anchorOf(identifier)}`;
-    return new CitationLinker(hrefOf, (item) => renderer.render(bibliography, [item], resolved)).link(citation, known);
+    const href = `${PubUrls.relative(pageUrl, target)}#${CitationRenderer.anchorOf(item.id)}`;
+    return `<a href="${HtmlText.escapeAttribute(href)}" class="xref page">${citation}</a>`;
   }
 }

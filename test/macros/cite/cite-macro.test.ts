@@ -79,9 +79,27 @@ describe('AE2: citation with a locator cite:[<identifier>, <locator>=<value>]', 
     expect(html).toContain('(Aa, 2017, p. 42)');
   });
 
+  it('accepts a quoted value with a comma', () => {
+    const { renderedItems, warnings } = convert('= Page\n\ncite:[Aa2017, page="1, 3"]');
+    expect(renderedItems).toEqual([{ id: 'Aa2017', locator: { label: 'page', value: '1, 3' } }]);
+    expect(warnings).toEqual([]);
+  });
+
+  it('warns about a locator without a value and renders the citation without it', () => {
+    const { html, warnings } = convert('= Page\n\ncite:[Aa2017, page=]');
+    expect(html).toContain('(Aa, 2017)');
+    expect(warnings).toHaveLength(1);
+  });
+
+  it('warns about an empty citation and renders an empty placeholder', () => {
+    const { html, warnings } = convert('= Page\n\nSee cite:[].');
+    expect(html).toContain('See <span class="cite-unknown">[?]</span>.');
+    expect(warnings).toHaveLength(1);
+  });
+
   it('passes the identifier and the locator to the renderer', () => {
     const { renderedItems } = convert('= Page\n\ncite:[Aa2017, page=42]');
-    expect(renderedItems).toEqual([[{ id: 'Aa2017', locator: { label: 'page', value: '42' } }]]);
+    expect(renderedItems).toEqual([{ id: 'Aa2017', locator: { label: 'page', value: '42' } }]);
   });
 
   it('warns about an unsupported locator and renders the citation without it', () => {
@@ -97,80 +115,50 @@ describe('AE2: citation with a locator cite:[<identifier>, <locator>=<value>]', 
   });
 });
 
-describe('AE3: citation groups cite:[<ref1>]+[<ref2>]+...+[<refN>]', () => {
-  it('renders two sources as one citation', () => {
-    const { html, warnings } = convert('= Page\n\nSee cite:[Aa2017]+[Bb2018].');
-    expect(html).toContain('See (Aa, 2017; Bb &#38; Cc, 2018).');
+describe('one source per citation: there are no citation groups', () => {
+  it('renders cite:[a]+[b] as the citation of a, and keeps +[b] as text', () => {
+    const { html, warnings, renderedItems } = convert('= Page\n\nSee cite:[Aa2017]+[Bb2018].');
+    expect(html).toContain('See (Aa, 2017)+[Bb2018].');
+    expect(renderedItems).toEqual([{ id: 'Aa2017' }]);
     expect(warnings).toEqual([]);
   });
 
-  it('renders three sources as one citation', () => {
-    const { html } = convert('= Page\n\ncite:[Aa2017]+[Bb2018]+[Dd2019]');
-    expect(html).toContain('<p>(Aa, 2017; Bb &#38; Cc, 2018; Dd et al., 2019)</p>');
+  it('renders several citations next to each other one by one', () => {
+    const { html, renderedItems } = convert('= Page\n\ncite:[Aa2017] cite:[Bb2018, chapter=3] cite:[Dd2019]');
+    expect(html).toContain('<p>(Aa, 2017) (Bb &#38; Cc, 2018, Chapter 3) (Dd et al., 2019)</p>');
+    expect(renderedItems).toHaveLength(3);
   });
 
-  it('renders each source with its own locator', () => {
-    const { html } = convert('= Page\n\ncite:[Aa2017, page=1]+[Bb2018, chapter=3]+[Dd2019]');
-    expect(html).toContain('(Aa, 2017, p. 1; Bb &#38; Cc, 2018, Chapter 3; Dd et al., 2019)');
+  it('renders citations next to a hard line break', () => {
+    const { html } = convert('= Page\n\nA citation cite:[Aa2017] and a break +\nin the same paragraph cite:[Dd2019].');
+    expect(html).toContain('A citation (Aa, 2017) and a break<br>');
+    expect(html).toContain('in the same paragraph (Dd et al., 2019).');
   });
 
-  it('renders the group with one call of the renderer', () => {
-    const { renderedItems } = convert('= Page\n\ncite:[Aa2017]+[Bb2018]');
-    expect(renderedItems).toEqual([[{ id: 'Aa2017' }, { id: 'Bb2018' }]]);
-  });
-
-  it('renders several groups with three or more sources in one paragraph (Asciidoctor would pair the plus signs)', () => {
-    const { html, warnings } = convert(
-      '= Page\n\nFirst cite:[Aa2017]+[Bb2018]+[Dd2019]+[newell_motor_1991] then cite:[Aa2017]+[Bb2018]+[Dd2019]+[newell_motor_1991] and cite:[Aa2017]+[Bb2018].',
-    );
-    const group = '(Aa, 2017; Bb &#38; Cc, 2018; Dd et al., 2019; Newell, 1991)';
-    expect(html).toContain(`First ${group} then ${group} and (Aa, 2017; Bb &#38; Cc, 2018).`);
-    expect(warnings).toEqual([]);
-  });
-
-  it('renders a group next to a hard line break', () => {
-    const { html } = convert('= Page\n\nA group cite:[Aa2017]+[Bb2018] and a break +\nin the same paragraph cite:[Dd2019]+[Aa2017].');
-    expect(html).toContain('A group (Aa, 2017; Bb &#38; Cc, 2018) and a break<br>');
-    expect(html).toContain('in the same paragraph (Aa, 2017; Dd et al., 2019).');
-  });
-
-  it('renders a group in a list item, a table cell and an admonition', () => {
+  it('renders citations in a list item, a table cell, an admonition and a section title', () => {
     const source = [
       '= Page',
       '',
-      '* item cite:[Aa2017]+[Bb2018]+[Dd2019] end',
+      '* item cite:[Dd2019] end',
       '',
       '|===',
-      '|cell cite:[Aa2017]+[Bb2018]+[Dd2019]',
+      '|cell cite:[Dd2019]',
       '|===',
       '',
-      'NOTE: note cite:[Aa2017]+[Bb2018]+[Dd2019]',
+      'NOTE: note cite:[Dd2019]',
+      '',
+      '== Title cite:[Dd2019]',
+      '',
+      'Text.',
     ].join('\n');
     const { html } = convert(source);
-    expect(html.match(/\(Aa, 2017; Bb &#38; Cc, 2018; Dd et al\., 2019\)/g)).toHaveLength(3);
+    expect(html.match(/\(Dd et al\., 2019\)/g)).toHaveLength(4);
   });
 
-  it('renders a group with two sources in a section title, where the group guard does not reach', () => {
-    const { html } = convert('= Page\n\n== Title cite:[Aa2017]+[Bb2018]\n\nText.');
-    expect(html).toContain('Title (Aa, 2017; Bb &#38; Cc, 2018)');
-  });
-
-  it('does not change a group in a listing block', () => {
-    const { html } = convert('= Page\n\n----\ncite:[Aa2017]+[Bb2018]+[Dd2019]\n----');
-    expect(html).toContain('cite:[Aa2017]+[Bb2018]+[Dd2019]');
+  it('does not change a citation in a listing block', () => {
+    const { html } = convert('= Page\n\n----\ncite:[Dd2019]\n----');
+    expect(html).toContain('cite:[Dd2019]');
     expect(html).not.toContain('Dd et al.');
-  });
-
-  it('does not render an escaped group', () => {
-    const { html } = convert('= Page\n\n\\cite:[Aa2017]+[Bb2018]+[Dd2019]');
-    expect(html).toContain('cite:[Aa2017]+[Bb2018]+[Dd2019]');
-    expect(html).not.toContain('Dd et al.');
-  });
-
-  it('renders the known sources of a group and a placeholder for an unknown one', () => {
-    const { html, warnings } = convert('= Page\n\ncite:[Aa2017]+[Nope2020]+[Bb2018]');
-    expect(html).toContain('(Aa, 2017; Bb &#38; Cc, 2018) <span class="cite-unknown">[Nope2020?]</span>');
-    expect(warnings.some((warning) => warning.includes('Nope2020'))).toBe(true);
   });
 });
 
@@ -298,9 +286,9 @@ describe('AE9: bibliography-page links every citation to its entry', () => {
     expect(html).toContain(link('Aa2017', '(Aa, 2017, p. 42)'));
   });
 
-  it('links each source of a group to its own entry', () => {
-    const { html } = convert('= Page\n\ncite:[Aa2017]+[Bb2018, chapter=3]+[Dd2019]', { attributes, pages });
-    expect(html).toContain(`(${link('Aa2017', 'Aa, 2017')}; ${link('Bb2018', 'Bb &#38; Cc, 2018, Chapter 3')}; ${link('Dd2019', 'Dd et al., 2019')})`);
+  it('escapes the link', () => {
+    const { html } = convert('= Page\n\ncite:[Aa2017]', { attributes, pages: { 'test:ROOT:bibliography.adoc': '/test/1.0/a"b&c.html' } });
+    expect(html).toContain('<a href="a&#34;b&#38;c.html#cite-Aa2017" class="xref page">(Aa, 2017)</a>');
   });
 
   it('lets the page header set the bibliography page', () => {
@@ -356,16 +344,6 @@ describe('AE9: bibliography-page links every citation to its entry', () => {
     expect(html).toContain('<span class="cite-unknown">[Nope2020?]</span>');
     expect(html).not.toContain('<a ');
   });
-
-  it('links the known sources of a group and not the placeholder', () => {
-    const { html } = convert('= Page\n\ncite:[Aa2017]+[Nope2020]', { attributes, pages });
-    expect(html).toContain(`${link('Aa2017', '(Aa, 2017)')} <span class="cite-unknown">[Nope2020?]</span>`);
-  });
-
-  it('does not render the group source by source if no link is needed', () => {
-    const { renderedItems } = convert('= Page\n\ncite:[Aa2017]+[Bb2018]', { pages });
-    expect(renderedItems).toEqual([[{ id: 'Aa2017' }, { id: 'Bb2018' }]]);
-  });
 });
 
 describe('AE12: unknown identifier', () => {
@@ -382,18 +360,6 @@ describe('AE12: unknown identifier', () => {
     expect(warnings.filter((warning) => warning.includes('Other2021'))).toHaveLength(1);
   });
 
-  it('keeps the known sources of a group and adds a placeholder for each unknown one', () => {
-    const { html, warnings } = convert('= Page\n\ncite:[Aa2017]+[Nope2020]+[Bb2018]+[Other2021]');
-    expect(html).toContain('(Aa, 2017; Bb &#38; Cc, 2018) <span class="cite-unknown">[Nope2020?]</span> <span class="cite-unknown">[Other2021?]</span>');
-    expect(warnings).toHaveLength(2);
-  });
-
-  it('renders a placeholder for each source of a group when all are unknown, without calling the renderer', () => {
-    const { html, renderedItems } = convert('= Page\n\ncite:[One]+[Two]');
-    expect(html).toContain('<span class="cite-unknown">[One?]</span> <span class="cite-unknown">[Two?]</span>');
-    expect(renderedItems).toEqual([]);
-  });
-
   it('shows special characters of the identifier escaped once (Asciidoctor has escaped them already)', () => {
     const { html } = convert('= Page\n\ncite:[<b>&x]');
     expect(html).toContain('<span class="cite-unknown">[&lt;b&gt;&amp;x?]</span>');
@@ -403,6 +369,12 @@ describe('AE12: unknown identifier', () => {
     const { html, warnings } = convert('= Page\n\ncite:[Aa 2017]');
     expect(html).toContain('[Aa 2017?]');
     expect(warnings).toHaveLength(1);
+  });
+
+  it('renders the placeholder of an unknown identifier without calling the renderer', () => {
+    const { html, renderedItems } = convert('= Page\n\ncite:[One]');
+    expect(html).toContain('<span class="cite-unknown">[One?]</span>');
+    expect(renderedItems).toEqual([]);
   });
 
   it('is an error of the page, not of the build: the other citations are rendered', () => {

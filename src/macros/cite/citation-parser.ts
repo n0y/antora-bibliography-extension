@@ -1,57 +1,56 @@
 import { type CitationItem, CslLocators, type Locator } from '@bibliography/citation-item';
-import { CiteGroupGuard } from './cite-group-guard';
 
 export interface ParsedCitation {
-  /** The sources of the citation, in the order of the text. A group has several. */
-  items: CitationItem[];
+  /** The source of the citation. Undefined if the citation has no identifier. */
+  item: CitationItem | undefined;
   /** What could not be read. The citation is rendered without it. */
   problems: string[];
 }
 
 /**
- * Reads the text between the brackets of `cite:[...]`.
- *
- * `Aa2017`, `Aa2017, page=42` and groups: `Aa2017]+[Bb2018, chapter=3` (the text between the first `[` and the last
- * `]` of `cite:[Aa2017]+[Bb2018, chapter=3]`).
+ * Reads the attributes of `cite:[...]` as Asciidoctor parses them: the identifier is the first positional attribute
+ * (`Aa2017`), and a locator is a named attribute (`page=42`, also quoted: `page="1, 3"`).
  */
 export abstract class CitationParser {
-  /**
-   * The separator between the sources of a group: `]+[`. Asciidoctor may have replaced the plus sign by its entity,
-   * and the group guard replaces it by a control character (see `CiteGroupGuard`).
-   */
-  static readonly SEPARATOR_RX = new RegExp(String.raw`\]\s*(?:\+|&#43;|${CiteGroupGuard.SEPARATOR})\s*\[`);
+  /** The key under which Asciidoctor.js passes the positional attributes of a macro. */
+  static readonly #POSITIONAL = '$positional';
 
-  static parse(content: string): ParsedCitation {
-    const items: CitationItem[] = [];
+  static parse(attributes: Readonly<Record<string, unknown>>): ParsedCitation {
     const problems: string[] = [];
-    for (const member of content.split(CitationParser.SEPARATOR_RX)) {
-      const [identifier = '', ...additions] = member.split(',').map((part) => part.trim());
-      if (identifier === '') {
-        problems.push(`Empty source in citation 'cite:[${content}]'`);
-        continue;
-      }
-      const locator = CitationParser.#locatorOf(identifier, additions, problems);
-      items.push(locator ? { id: identifier, locator } : { id: identifier });
+    const [identifier = '', ...others] = CitationParser.#positional(attributes);
+    if (identifier === '') {
+      problems.push('Empty citation: cite:[] needs the identifier of a source');
+      return { item: undefined, problems };
     }
-    return { items, problems };
+    for (const other of others) {
+      problems.push(`Cannot read '${other}' in the citation of '${identifier}', expected <locator>=<value>`);
+    }
+    const locator = CitationParser.#locatorOf(identifier, attributes, problems);
+    return { item: locator ? { id: identifier, locator } : { id: identifier }, problems };
   }
 
-  /** The first usable locator. Every addition that is not usable, and every further locator, is a problem. */
-  static #locatorOf(identifier: string, additions: string[], problems: string[]): Locator | undefined {
+  static #positional(attributes: Readonly<Record<string, unknown>>): string[] {
+    const positional = attributes[CitationParser.#POSITIONAL];
+    return Array.isArray(positional) ? positional.map((value) => String(value).trim()) : [];
+  }
+
+  /**
+   * The first usable locator, in the order of the text. Every named attribute that is not usable, and every further
+   * locator, is a problem. Asciidoctor keeps only the last value of a name that is given twice.
+   */
+  static #locatorOf(identifier: string, attributes: Readonly<Record<string, unknown>>, problems: string[]): Locator | undefined {
     let locator: Locator | undefined;
-    for (const addition of additions) {
-      const match = /^([\w-]+)\s*=\s*(.+)$/.exec(addition);
-      if (!match) {
-        problems.push(`Cannot read '${addition}' in the citation of '${identifier}', expected <locator>=<value>`);
-        continue;
-      }
-      const [, label, value] = match;
+    for (const [label, rawValue] of Object.entries(attributes)) {
+      if (label === CitationParser.#POSITIONAL) continue;
+      const value = String(rawValue).trim();
       if (!CslLocators.isSupported(label)) {
         problems.push(`Unsupported locator '${label}' in the citation of '${identifier}', supported are ${CslLocators.LABELS.join(', ')}`);
+      } else if (value === '') {
+        problems.push(`The locator '${label}' in the citation of '${identifier}' has no value`);
       } else if (locator) {
-        problems.push(`Only one locator per source is supported, ignoring '${label}' in the citation of '${identifier}'`);
+        problems.push(`Only one locator per citation is supported, ignoring '${label}' in the citation of '${identifier}'`);
       } else {
-        locator = { label, value: value.trim() };
+        locator = { label, value };
       }
     }
     return locator;

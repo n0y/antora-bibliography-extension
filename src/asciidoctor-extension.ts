@@ -11,7 +11,6 @@ import { BibliographyPageResolver } from '@page/bibliography-page-resolver';
 import { PageStates } from '@page/page-states';
 import { SettingsResolver } from '@page/settings-resolver';
 import { BibliographyMacro } from '@macro-bibliography/bibliography-macro';
-import { CiteGroupGuard } from '@macro-cite/cite-group-guard';
 import { CiteMacro } from '@macro-cite/cite-macro';
 import type { AsciidoctorExtensionContext, AsciidoctorRegistry, ContentCatalog } from '@typings/antora-types';
 
@@ -34,7 +33,6 @@ export interface CitationExtensionOptions {
 /** The processors of one page conversion. Antora creates one per page. */
 export class CitationExtension {
   readonly #pages = new PageStates();
-  readonly #guard = new CiteGroupGuard();
   readonly #cite: CiteMacro;
   readonly #bibliography: BibliographyMacro;
 
@@ -65,7 +63,6 @@ export class CitationExtension {
     registry.preprocessor(function () {
       this.process((document, reader) => pages.readHeader(document, reader));
     });
-    this.#guard.register(registry);
     this.#cite.register(registry);
     this.#bibliography.register(registry);
   }

@@ -15,17 +15,17 @@ describe('CitationRenderer', () => {
   });
 
   it('renders the conjunction of authors in the language of the locale (AE10)', () => {
-    expect(renderer.render(bibliography, [{ id: 'Bb2018' }], { style: 'harvard1', locale: 'en-US' })).toContain('Bb and Cc');
-    expect(renderer.render(bibliography, [{ id: 'Bb2018' }], { style: 'harvard1', locale: 'de-DE' })).toContain('Bb und Cc');
+    expect(renderer.render(bibliography, { id: 'Bb2018' }, { style: 'harvard1', locale: 'en-US' })).toContain('Bb and Cc');
+    expect(renderer.render(bibliography, { id: 'Bb2018' }, { style: 'harvard1', locale: 'de-DE' })).toContain('Bb und Cc');
   });
 
   it('renders a locator through the label of the item (AE2)', () => {
     const options = { style: 'apa', locale: 'en-US' };
-    expect(renderer.render(bibliography, [{ id: 'Aa2017', locator: { label: 'page', value: '42' } }], options)).toBe('(Aa, 2017, p. 42)');
+    expect(renderer.render(bibliography, { id: 'Aa2017', locator: { label: 'page', value: '42' } }, options)).toBe('(Aa, 2017, p. 42)');
   });
 
-  it('renders several items as one citation (AE3)', () => {
-    expect(renderer.render(bibliography, [{ id: 'Aa2017' }, { id: 'Bb2018' }], { style: 'apa', locale: 'en-US' })).toBe('(Aa, 2017; Bb &#38; Cc, 2018)');
+  it('renders the citation of one source', () => {
+    expect(renderer.render(bibliography, { id: 'Bb2018' }, { style: 'apa', locale: 'en-US' })).toBe('(Bb &#38; Cc, 2018)');
   });
 
   it('renders the bibliography sorted by author with an anchor per entry (AE6)', () => {
@@ -54,7 +54,7 @@ describe('CitationRenderer', () => {
   });
 
   it('throws for an unknown style, as citation-js does', () => {
-    expect(() => renderer.render(bibliography, [{ id: 'Aa2017' }], { style: 'no-such-style', locale: 'en-US' })).toThrow('no-such-style');
+    expect(() => renderer.render(bibliography, { id: 'Aa2017' }, { style: 'no-such-style', locale: 'en-US' })).toThrow('no-such-style');
   });
 
   it('knows the styles of citation-js (AE8)', () => {
@@ -80,13 +80,13 @@ describe('CitationRenderer', () => {
     it('knows a locale of the library and renders with it', () => {
       expect(renderer.isKnownLocale('uk-UA')).toBe(true);
       const options = { style: 'harvard1', locale: 'uk-UA' };
-      expect(renderer.render(bibliography, [{ id: 'Bb2018' }], options)).toBe('(Bb і Cc, 2018)');
-      expect(renderer.render(bibliography, [{ id: 'Aa2017', locator: { label: 'page', value: '4' } }], options)).toBe('(Aa, 2017, с. 4)');
+      expect(renderer.render(bibliography, { id: 'Bb2018' }, options)).toBe('(Bb і Cc, 2018)');
+      expect(renderer.render(bibliography, { id: 'Aa2017', locator: { label: 'page', value: '4' } }, options)).toBe('(Aa, 2017, с. 4)');
     });
 
     it('renders the conjunction of authors in the language of the locale', () => {
       expect(renderer.isKnownLocale('ru-RU')).toBe(true);
-      expect(renderer.render(bibliography, [{ id: 'Bb2018' }], { style: 'harvard1', locale: 'ru-RU' })).toBe('(Bb и Cc, 2018)');
+      expect(renderer.render(bibliography, { id: 'Bb2018' }, { style: 'harvard1', locale: 'ru-RU' })).toBe('(Bb и Cc, 2018)');
     });
 
     it('does not know a code that CSL does not have', () => {

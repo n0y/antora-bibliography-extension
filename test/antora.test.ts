@@ -108,11 +108,11 @@ describe('Antora build with the extension: component test (bibliography named in
     expect(html['test/index.html']).toContain('A citation in an included partial (Newell, 1991).');
   });
 
-  it('renders groups with locators and several groups in one paragraph, also in included partials (AE2, AE3)', () => {
-    const group = '(Aa, 2017; Bb &#38; Cc, 2018; Newell, 1991';
+  it('renders several citations with a locator in one paragraph of an included partial, next to a hard line break (AE2)', () => {
     expect(html['test/index.html']).toContain(
-      `A group of three sources in an included partial ${group}, p. 7), then another one ${group}) in the same paragraph.`,
+      'Several citations with a locator in an included partial (Aa, 2017) (Bb &#38; Cc, 2018) (Newell, 1991, p. 7), and a hard line break<br>',
     );
+    expect(html['test/index.html']).toContain('in the same paragraph (Aa, 2017).');
   });
 
   it('renders the whole bibliography sorted by author as a definition list with an anchor per entry (AE6)', () => {
@@ -142,9 +142,7 @@ describe('Antora build with the extension: component linked (default bibliograph
   });
 
   it('links a citation to the entry on the bibliography page (AE9)', () => {
-    expect(html['linked/index.html']).toContain(
-      `A citation ${link('Aa2017', '(Aa, 2017)')} and a group (${link('Aa2017', 'Aa, 2017')}; ${link('Bb2018', 'Bb and Cc, 2018')}).`,
-    );
+    expect(html['linked/index.html']).toContain(`A citation ${link('Aa2017', '(Aa, 2017)')} and another one ${link('Bb2018', '(Bb and Cc, 2018)')}.`);
   });
 
   it('links to the entry on the same page with the fragment only (AE9)', () => {
