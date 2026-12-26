@@ -1,4 +1,5 @@
 = Override
 :bibliography-style: apa
+:bibliography-page: other.adoc
 
-The page header sets the style cite:[Bb2018].
+The page header sets the style cite:[Bb2018], but not the bibliography page, which antora.yml sets without @.

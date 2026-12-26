@@ -56,7 +56,11 @@ A target (`bibliography::other[]`) is not supported. The macro warns and renders
 
 === Configuration
 
-All options are AsciiDoc attributes. Set them in the `antora.yml` of an Antora repository (`asciidoc.attributes`) or, with higher priority, in the header of a page.
+All options are AsciiDoc attributes. Set them in the `antora.yml` of an Antora repository (`asciidoc.attributes`) or in a page. The usual rules of Asciidoctor and Antora apply:
+
+* Antora passes the attributes of `antora.yml` (and of the playbook) to Asciidoctor as hard-set attributes. A page cannot change them. If the value in `antora.yml` ends with `@` (for example `bibliography-style: apa@`), it is soft-set, and a page can override it.
+* An attribute that `antora.yml` does not set can be set in the page. An attribute entry applies from its position on, also in the body and in included partials.
+* `bibliography-database` is read once per component, so it can only be set in `antora.yml` (or the playbook).
 
 [cols="2,3,2"]
 |===
@@ -112,14 +116,14 @@ See <a href="bibliography.html#cite-Aa2017" class="xref page">(Aa, 2017)</a>.
 ----
 
 * The value is an Antora resource ID, for example `bibliography.adoc`, `guide:bibliography.adoc` or `other-component:ROOT:bibliography.adoc`.
-* A resource ID without module is resolved in the module of the page if it is set in the page header, and in the module `ROOT` if it is set in `antora.yml`. Without component it is the component of the page.
+* A resource ID without module is resolved in the module of the page if the page sets it, and in the module `ROOT` if it comes from `antora.yml`. Without component it is the component of the page.
 * The links are relative to the page of the citation. On the bibliography page itself they are only the fragment (`#cite-Aa2017`).
 * An unknown identifier is not linked.
 
 === Error handling
 
 * A missing or unreadable bibliography file produces a build warning, once for the component. Every page of that component that cites also warns once that there is no bibliography, and its citations are rendered as placeholders.
-* A bibliography page that does not exist produces a build warning, once for the component version (if it is set in `antora.yml`) or once for the page (if it is set in the page header). Citations are not linked then.
+* A bibliography page that does not exist produces a build warning, once for the component version (if it is set in `antora.yml`) or once for the page (if the page sets it). Citations are not linked then.
 * An unknown citation ID produces a build warning and a visible placeholder (`<span class="cite-unknown">[id?]</span>`) in the text.
 * An empty citation (`cite:[]`) produces a build warning and an empty placeholder.
 * An unsupported locator, a locator without a value, or an addition to a source that is not `<locator>=<value>`, produces a build warning. The source is rendered without it.
@@ -159,7 +163,7 @@ pnpm run check       # all of the above, one after another
 |Antora extension (`antora.extensions` in the playbook). Entry point (`main` in `package.json`). Class `BibliographyAntoraExtension`: on `playbookBuilt` it adds the Asciidoctor extension to `asciidoc.extensions`, on `contentAggregated` it loads the bibliography of every component, and on `contentClassified` it checks the bibliography pages. The exported function `register` only creates the class.
 
 |`src/asciidoctor-extension.ts`
-|Asciidoctor extension. Class `CitationExtension` (one per page): a preprocessor that reads the page header, plus the macros. The exported function `register` only creates the class. Exported as `antora-bibliography-extension/asciidoctor`. Both entry points stay in `src/`, because Antora loads the compiled files by their path.
+|Asciidoctor extension. Class `CitationExtension` (one per page): the macros. The exported function `register` only creates the class. Exported as `antora-bibliography-extension/asciidoctor`. Both entry points stay in `src/`, because Antora loads the compiled files by their path.
 
 |`src/macros/cite/`
 |The inline macro `cite:[]` (alias `@macro-cite`). `CiteMacro` renders it, also as a link to the bibliography page. `CitationParser` reads the source and the locator from the attributes that Asciidoctor parses.
@@ -171,7 +175,7 @@ pnpm run check       # all of the above, one after another
 |Everything that touches BibTeX and `citation-js` (alias `@bibliography`). `BibliographyCatalog` holds the parsed bibliography per component version, and `sharedCatalog` is the instance that the Antora and the Asciidoctor extension share. `BibliographyLoader` finds the file in the aggregated files of a component (`bibliography-database`, default `bibliography.bib`). `CitationRenderer` (interface `CitationRendering`) is the only place that formats citations and the bibliography. `LocaleLibrary` finds the locales that `citation-js` does not bring, in the optional package `@manuscripts/csl-locales` (`NpmLocaleSource`). `BibliographySorter` sorts entries by author. `citation-item.ts` has `CitationItem`, `Locator` and the CSL locator terms. `citation-js-module.d.ts` declares the parts of `citation-js` that are used.
 
 |`src/common/page/`
-|What is known about the page that is converted (alias `@page`). `PageHeader` reads the `bibliography-*` attributes in the header, `Settings` is style, locale and bibliography page (page header, then component attributes, then defaults), `SettingsResolver` checks them (unknown locale or style, bibliography page not found), and `PageStates` keeps header and logged problems per document and logs a problem once per page. `BibliographyPageResolver` finds the bibliography page in the content catalog of Antora, and `BibliographyPageChecker` checks the bibliography page of every component version once per build.
+|What is known about the page that is converted (alias `@page`). `Settings` is style, locale and bibliography page (attributes of the document, then defaults), `SettingsResolver` checks them (unknown locale or style, bibliography page not found), and `PageStates` logs a problem once per page. `BibliographyPageResolver` finds the bibliography page in the content catalog of Antora, and `BibliographyPageChecker` checks the bibliography page of every component version once per build.
 
 |`src/common/helpers/`
 |Small helpers as classes with static methods (alias `@helpers`): `AttributeValue`, `FilePaths`, `HtmlText`, `PubUrls`.
@@ -263,7 +267,7 @@ The extension must be built (`pnpm run build`) before the other project uses it,
 
 * Antora loads the extension with `require`, so the TypeScript is compiled to CommonJS in `lib/`.
 * Antora only accepts the Asciidoctor `register` function if its source starts with `function ...(registry`. The first parameter must be named `registry`, and a method shorthand does not work. A test in `test/smoke.test.ts` guards this, and the compiled `lib/asciidoctor-extension.js` was checked as well.
-* Attributes from `antora.yml` reach Asciidoctor as hard-set API attributes. A page header cannot override them unless the value ends with `@`. The extension reads the `bibliography-*` attributes from the page header itself (a preprocessor, only the lines up to the first blank line), so no `@` is needed. This applies to `bibliography-locale`, `bibliography-style` and `bibliography-page`.
+* Attributes from `antora.yml` reach Asciidoctor as hard-set API attributes, and a page cannot override them unless the value ends with `@`. The extension reads the `bibliography-*` attributes from the document (`getAttribute`) when a macro runs, so it follows these rules and sees attribute entries in the body and in partials from their position on. A bibliography page that equals the value of the component is resolved in the module `ROOT`, any other one in the module of the page.
 * The bibliography file is usually in the repository root, outside `modules/`. It is therefore not part of Antora's content catalog. The extension reads it from the aggregated files in the `contentAggregated` event.
 * A citation that cannot be rendered (unknown identifier, no bibliography) produces a warning through the Asciidoctor logger (Antora adds the page to it) and a placeholder `<span class="cite-unknown">[id?]</span>`.
 * The macro has its own pattern (`cite:[...]` without a target), because the short format of Asciidoctor.js only accepts content without whitespace. Asciidoctor parses the content as attributes: the identifier is the first positional attribute, a locator a named attribute. So a locator value can be quoted (`page="1, 3"`). If the same locator is given twice, Asciidoctor keeps only the last value, without a warning.

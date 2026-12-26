@@ -190,8 +190,13 @@ describe('AE10: bibliography-locale', () => {
     expect(warnings).toEqual([]);
   });
 
-  it('lets the page header override the component locale without a soft-set marker', () => {
+  it('does not let the page override a locale of the component (antora.yml sets it hard)', () => {
     const { renderOptions } = convert('= Page\n:bibliography-locale: fr-FR\n\ncite:[Aa2017]', { attributes: { 'bibliography-locale': 'de-DE' } });
+    expect(renderOptions[0]).toMatchObject({ locale: 'de-DE' });
+  });
+
+  it('lets the page override a soft-set locale of the component (value ending with @)', () => {
+    const { renderOptions } = convert('= Page\n:bibliography-locale: fr-FR\n\ncite:[Aa2017]', { attributes: { 'bibliography-locale': 'de-DE@' } });
     expect(renderOptions[0]).toMatchObject({ locale: 'fr-FR' });
   });
 
@@ -199,8 +204,9 @@ describe('AE10: bibliography-locale', () => {
     expect(convert('= Page\n:bibliography-locale: de-DE\n\ncite:[Aa2017]').renderOptions[0]).toMatchObject({ locale: 'de-DE' });
   });
 
-  it('ignores a locale attribute that appears after the page header', () => {
-    expect(convert('= Page\n\n:bibliography-locale: de-DE\n\ncite:[Aa2017]').renderOptions[0]).toMatchObject({ locale: 'en-US' });
+  it('applies a locale attribute in the body from its position on, as Asciidoctor does', () => {
+    const { renderOptions } = convert('= Page\n\ncite:[Aa2017]\n\n:bibliography-locale: de-DE\n\ncite:[Bb2018]');
+    expect(renderOptions.map(({ locale }) => locale)).toEqual(['en-US', 'de-DE']);
   });
 
   it('warns once about an unknown locale and falls back to en-US', () => {
@@ -219,8 +225,13 @@ describe('AE8: bibliography-style', () => {
     expect(warnings).toEqual([]);
   });
 
-  it('lets the page header override the style of the component without a soft-set marker', () => {
-    const { html, renderOptions } = convert('= Page\n:bibliography-style: vancouver\n\ncite:[Bb2018]', { attributes: { 'bibliography-style': 'harvard1' } });
+  it('does not let the page override a style of the component (antora.yml sets it hard)', () => {
+    const { renderOptions } = convert('= Page\n:bibliography-style: vancouver\n\ncite:[Bb2018]', { attributes: { 'bibliography-style': 'harvard1' } });
+    expect(renderOptions[0]).toMatchObject({ style: 'harvard1' });
+  });
+
+  it('lets the page override a soft-set style of the component', () => {
+    const { html, renderOptions } = convert('= Page\n:bibliography-style: vancouver\n\ncite:[Bb2018]', { attributes: { 'bibliography-style': 'harvard1@' } });
     expect(renderOptions[0]).toMatchObject({ style: 'vancouver' });
     expect(html).toContain('<p>(1)</p>');
   });
@@ -230,12 +241,12 @@ describe('AE8: bibliography-style', () => {
     expect(html).toContain('(Bb and Cc, 2018)');
   });
 
-  it('ignores the soft-set marker @ at the end of the value', () => {
+  it('uses a soft-set style of the component without the marker @', () => {
     expect(convert('= Page\n\ncite:[Aa2017]', { attributes: { 'bibliography-style': 'harvard1@' } }).renderOptions[0]).toMatchObject({ style: 'harvard1' });
   });
 
-  it('ignores a style attribute that appears after the page header', () => {
-    expect(convert('= Page\n\n:bibliography-style: harvard1\n\ncite:[Aa2017]').renderOptions[0]).toMatchObject({ style: 'apa' });
+  it('applies a style attribute in the body from its position on', () => {
+    expect(convert('= Page\n\n:bibliography-style: harvard1\n\ncite:[Aa2017]').renderOptions[0]).toMatchObject({ style: 'harvard1' });
   });
 
   it('uses the style in the bibliography as well', () => {
@@ -291,26 +302,40 @@ describe('AE9: bibliography-page links every citation to its entry', () => {
     expect(html).toContain('<a href="a&#34;b&#38;c.html#cite-Aa2017" class="xref page">(Aa, 2017)</a>');
   });
 
-  it('lets the page header set the bibliography page', () => {
+  it('lets the page set the bibliography page if the component sets it soft', () => {
     const { html } = convert('= Page\n:bibliography-page: other.adoc\n\ncite:[Aa2017]', {
-      attributes,
+      attributes: { 'bibliography-page': 'bibliography.adoc@' },
       pages: { ...pages, 'test:ROOT:other.adoc': '/test/1.0/other.html' },
     });
     expect(html).toContain(link('Aa2017', '(Aa, 2017)', 'other.html'));
   });
 
-  it('resolves the page of the component in the module ROOT, the page of the header in the module of the page', () => {
+  it('does not let the page change a bibliography page that the component sets hard', () => {
+    const { html, warnings } = convert('= Page\n:bibliography-page: other.adoc\n\ncite:[Aa2017]', {
+      attributes,
+      pages: { ...pages, 'test:ROOT:other.adoc': '/test/1.0/other.html' },
+    });
+    expect(html).toContain(link('Aa2017', '(Aa, 2017)'));
+    expect(warnings).toEqual([]);
+  });
+
+  it('lets a page without a bibliography page of the component set one', () => {
+    const { html } = convert('= Page\n:bibliography-page: bibliography.adoc\n\ncite:[Aa2017]', { pages });
+    expect(html).toContain(link('Aa2017', '(Aa, 2017)'));
+  });
+
+  it('resolves the page of the component in the module ROOT, the page of the page in the module of the page', () => {
     const inGuide = { 'test:guide:other.adoc': '/test/1.0/guide/other.html' };
     const fromComponent = convert('= Page\n\ncite:[Aa2017]', { attributes, pages, module: 'guide', pageUrl: '/test/1.0/guide/page.html' });
     expect(fromComponent.html).toContain(link('Aa2017', '(Aa, 2017)', '../bibliography.html'));
 
-    const fromHeader = convert('= Page\n:bibliography-page: other.adoc\n\ncite:[Aa2017]', {
-      attributes,
+    const fromPage = convert('= Page\n:bibliography-page: other.adoc\n\ncite:[Aa2017]', {
+      attributes: { 'bibliography-page': 'bibliography.adoc@' },
       pages: { ...pages, ...inGuide },
       module: 'guide',
       pageUrl: '/test/1.0/guide/page.html',
     });
-    expect(fromHeader.html).toContain(link('Aa2017', '(Aa, 2017)', 'other.html'));
+    expect(fromPage.html).toContain(link('Aa2017', '(Aa, 2017)', 'other.html'));
   });
 
   it('accepts a module and a component in the resource ID', () => {
@@ -325,8 +350,8 @@ describe('AE9: bibliography-page links every citation to its entry', () => {
     expect(component.html).toContain(link('Aa2017', '(Aa, 2017)', '../../other/1.0/bibliography.html'));
   });
 
-  it('warns once about a bibliography page in the page header that does not exist and does not link', () => {
-    const { html, warnings } = convert('= Page\n:bibliography-page: missing.adoc\n\ncite:[Aa2017] and cite:[Bb2018]', { attributes, pages });
+  it('warns once about a bibliography page of the page that does not exist and does not link', () => {
+    const { html, warnings } = convert('= Page\n:bibliography-page: missing.adoc\n\ncite:[Aa2017] and cite:[Bb2018]', { pages });
     expect(html).toContain('(Aa, 2017) and (Bb &#38; Cc, 2018)');
     expect(html).not.toContain('<a ');
     expect(warnings.filter((warning) => warning.includes('missing.adoc'))).toHaveLength(1);
