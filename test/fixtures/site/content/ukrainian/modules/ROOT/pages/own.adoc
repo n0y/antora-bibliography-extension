@@ -1,0 +1,7 @@
+= Own bibliography
+:bibliography-database: {docdir}/own.bib
+:bibliography-page: {docfile}
+
+A citation of the own bibliography cite:[Own2021].
+
+bibliography::[]

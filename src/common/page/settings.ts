@@ -1,5 +1,6 @@
 import { CitationRenderer } from '@bibliography/citation-renderer';
 import { AttributeValue } from '@helpers/attribute-value';
+import { FilePaths } from '@helpers/file-paths';
 
 /** The bibliography page that is configured, and where the setting comes from. */
 export interface BibliographyPageSetting {
@@ -17,6 +18,9 @@ export interface DocumentAttributes {
 
 /** The settings for one page. */
 export class Settings {
+  /** The path of a page relative to the component: the module and the path in the pages family. */
+  static readonly #PAGE_PATH_RX = /^modules\/([^/]+)\/pages\/(.+)$/;
+
   readonly style: string;
   readonly locale: string;
   readonly bibliographyPage?: BibliographyPageSetting;
@@ -39,10 +43,10 @@ export class Settings {
    * the module ROOT, because the setting belongs to the component and not to a page in one of its modules.
    */
   static resolve(document: DocumentAttributes, componentAttributes: Record<string, unknown> | undefined, pageModule: string): Settings {
-    const page = AttributeValue.text(document.getAttribute('bibliography-page'));
+    const page = Settings.#referenceOf(AttributeValue.text(document.getAttribute('bibliography-page')));
     let bibliographyPage: BibliographyPageSetting | undefined;
     if (page) {
-      const ofComponent = page === AttributeValue.text(componentAttributes?.['bibliography-page']);
+      const ofComponent = page === Settings.#referenceOf(AttributeValue.text(componentAttributes?.['bibliography-page']));
       bibliographyPage = ofComponent ? { reference: page, module: 'ROOT', source: 'component' } : { reference: page, module: pageModule, source: 'page' };
     }
     return new Settings(
@@ -50,6 +54,16 @@ export class Settings {
       AttributeValue.text(document.getAttribute('bibliography-locale')) ?? CitationRenderer.DEFAULT_LOCALE,
       bibliographyPage,
     );
+  }
+
+  /**
+   * A bibliography page given as the path of a page in the component (`modules/<module>/pages/<page>`, as `{docfile}`
+   * gives it) is converted to the resource ID `<module>:<page>`. Any other value is a resource ID already.
+   */
+  static #referenceOf(value: string | undefined): string | undefined {
+    if (value === undefined) return undefined;
+    const path = Settings.#PAGE_PATH_RX.exec(FilePaths.normalize(value));
+    return path ? `${path[1]}:${path[2]}` : value;
   }
 
   withLocale(locale: string): Settings {

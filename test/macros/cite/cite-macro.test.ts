@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { BibliographyCatalog } from '@bibliography/bibliography-catalog';
 import { convert } from '@test/helpers';
 
 describe('AE1: citation cite:[<identifier>]', () => {
@@ -440,5 +441,91 @@ describe('AE11: a component without bibliography', () => {
     const { html, warnings } = convert('= Page\n\ncite:[Aa2017] and cite:[Bb2018]', { bibliography: null });
     expect(html).toContain('<span class="cite-unknown">[Aa2017?]</span> and <span class="cite-unknown">[Bb2018?]</span>');
     expect(warnings.filter((warning) => warning.includes('no bibliography'))).toHaveLength(1);
+  });
+});
+
+describe('AE14: bibliography-database of a page', () => {
+  const other = '@book{Other2020, author={Oo, O}, title={Other}, year={2020}}';
+  const files = { 'refs/other.bib': other, 'modules/ROOT/pages/near.bib': other };
+  const documentAttributes = { docfile: 'modules/ROOT/pages/index.adoc', docdir: 'modules/ROOT/pages' };
+
+  it('uses a file of the component that the page names, relative to the component', () => {
+    const { html, warnings } = convert('= Page\n:bibliography-database: refs/other.bib\n\ncite:[Other2020] cite:[Aa2017]', { files });
+    expect(html).toContain('(Oo, 2020) <span class="cite-unknown">[Aa2017?]</span>');
+    expect(warnings).toEqual(["Unknown citation identifier 'Aa2017'"]);
+  });
+
+  it('accepts a leading ./ and a reference to the directory of the page', () => {
+    expect(convert('= Page\n:bibliography-database: ./refs/other.bib\n\ncite:[Other2020]', { files }).html).toContain('(Oo, 2020)');
+    const { html } = convert('= Page\n:bibliography-database: {docdir}/near.bib\n\ncite:[Other2020]', { files, documentAttributes });
+    expect(html).toContain('(Oo, 2020)');
+  });
+
+  it('does not let the page change a database that the component sets hard', () => {
+    const { html } = convert('= Page\n:bibliography-database: refs/other.bib\n\ncite:[Aa2017]', {
+      files,
+      attributes: { 'bibliography-database': 'bibliography.bib' },
+    });
+    expect(html).toContain('(Aa, 2017)');
+  });
+
+  it('lets the page override a database that the component sets soft', () => {
+    const { html } = convert('= Page\n:bibliography-database: refs/other.bib\n\ncite:[Other2020]', {
+      files,
+      attributes: { 'bibliography-database': 'bibliography.bib@' },
+    });
+    expect(html).toContain('(Oo, 2020)');
+  });
+
+  it('applies from the position of the attribute entry on', () => {
+    const { html } = convert('= Page\n\ncite:[Aa2017]\n\n:bibliography-database: refs/other.bib\n\ncite:[Other2020]', { files });
+    expect(html).toContain('(Aa, 2017)');
+    expect(html).toContain('(Oo, 2020)');
+  });
+
+  it('uses the database of the page for bibliography::[] as well', () => {
+    const { html } = convert('= Page\n:bibliography-database: refs/other.bib\n\nbibliography::[]', { files });
+    expect(html).toContain('<dt id="cite-Other2020">(Oo, 2020)</dt>');
+    expect(html).not.toContain('cite-Aa2017');
+  });
+
+  it('warns once about a database of the page that does not exist and renders placeholders', () => {
+    const { html, warnings } = convert('= Page\n:bibliography-database: missing.bib\n\ncite:[Aa2017] and cite:[Bb2018]', { files });
+    expect(html).toContain('<span class="cite-unknown">[Aa2017?]</span> and <span class="cite-unknown">[Bb2018?]</span>');
+    expect(warnings).toEqual(["bibliography-database 'missing.bib' of this page not found"]);
+  });
+
+  it('warns once about a database of the page that cannot be parsed and renders placeholders', () => {
+    const parse = BibliographyCatalog.parse.bind(BibliographyCatalog);
+    const spy = vi.spyOn(BibliographyCatalog, 'parse').mockImplementation((bibtex) => {
+      if (bibtex === 'broken') throw new Error('bad BibTeX');
+      return parse(bibtex);
+    });
+    try {
+      const { html, warnings } = convert('= Page\n:bibliography-database: broken.bib\n\ncite:[Aa2017] and bibliography::[]', {
+        files: { 'broken.bib': 'broken' },
+      });
+      expect(html).toContain('<span class="cite-unknown">[Aa2017?]</span> and');
+      expect(warnings).toEqual(["bibliography-database 'broken.bib' of this page cannot be parsed: bad BibTeX"]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe('AE15: a bibliography page that is the page itself', () => {
+  const documentAttributes = { docfile: 'modules/ROOT/pages/index.adoc', docdir: 'modules/ROOT/pages' };
+  const pages = { 'test:ROOT:index.adoc': '/test/1.0/index.html', 'test:ROOT:bibliography.adoc': '/test/1.0/bibliography.html' };
+
+  it('links to the anchor on the page if bibliography-page is {docfile}', () => {
+    const { html, warnings } = convert('= Page\n:bibliography-page: {docfile}\n\ncite:[Aa2017]\n\nbibliography::[]', { pages, documentAttributes });
+    expect(html).toContain(link('Aa2017', '(Aa, 2017)', ''));
+    expect(html).toContain('<dt id="cite-Aa2017">');
+    expect(warnings).toEqual([]);
+  });
+
+  it('reads a path of a page of the component as a resource ID', () => {
+    const { html } = convert('= Page\n:bibliography-page: {docdir}/bibliography.adoc\n\ncite:[Aa2017]', { pages, documentAttributes });
+    expect(html).toContain(link('Aa2017', '(Aa, 2017)'));
   });
 });

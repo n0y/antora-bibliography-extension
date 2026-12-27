@@ -6,6 +6,7 @@
  * `registry`. The function therefore only creates the class that does the work.
  */
 import { type BibliographyCatalog, sharedCatalog } from '@bibliography/bibliography-catalog';
+import { BibliographySelector } from '@bibliography/bibliography-selector';
 import { CitationRenderer, type CitationRendering } from '@bibliography/citation-renderer';
 import { BibliographyPageResolver } from '@page/bibliography-page-resolver';
 import { PageStates } from '@page/page-states';
@@ -54,8 +55,9 @@ export class CitationExtension {
       pages,
       bibliographyPages: new BibliographyPageResolver(contentCatalog, component, version),
     });
-    this.#cite = new CiteMacro({ component, version, pageUrl, catalog, renderer, pages, settings });
-    this.#bibliography = new BibliographyMacro({ component, version, catalog, renderer, pages, settings });
+    const bibliographies = new BibliographySelector({ component, version, componentAttributes, catalog, pages });
+    this.#cite = new CiteMacro({ component, pageUrl, bibliographies, renderer, pages, settings });
+    this.#bibliography = new BibliographyMacro({ component, bibliographies, renderer, pages, settings });
   }
 
   register(registry: AsciidoctorRegistry): void {
