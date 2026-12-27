@@ -55,6 +55,13 @@ export interface ConvertOptions {
   pages?: Record<string, string>;
   /** BibTeX of the component. Default: the sample bibliography. Use `null` for a component without bibliography. */
   bibliography?: string | null;
+  /** Further BibTeX files of the component, by path relative to the component, which a page can name. */
+  files?: Record<string, string>;
+  /**
+   * Attributes that Antora sets for the page only, such as `docfile` and `docdir` (relative to the component).
+   * Unlike `attributes`, they are not attributes of the component.
+   */
+  documentAttributes?: Record<string, string>;
 }
 
 export interface ConvertResult {
@@ -63,8 +70,8 @@ export interface ConvertResult {
   warnings: string[];
   /** The options with which the extension called the renderer, one entry per rendered citation. */
   renderOptions: RenderOptions[];
-  /** The citation items that the extension passed to the renderer, one entry per rendered citation. */
-  renderedItems: CitationItem[][];
+  /** The citation item that the extension passed to the renderer, one entry per rendered citation. */
+  renderedItems: CitationItem[];
   /** The options with which the extension called the renderer for the bibliography, one entry per bibliography. */
   bibliographyOptions: RenderOptions[];
 }
@@ -79,9 +86,16 @@ export function convert(source: string, options: ConvertOptions = {}): ConvertRe
     pageUrl = '/test/1.0/index.html',
     pages = {},
     bibliography = sampleBibliography,
+    files = {},
+    documentAttributes = {},
   } = options;
   const catalog = new BibliographyCatalog();
-  if (bibliography !== null) catalog.set(component, version, bibliography);
+  if (bibliography !== null) {
+    catalog.set(component, version, bibliography);
+  }
+  for (const [path, bibtex] of Object.entries(files)) {
+    catalog.addFile(component, version, path, bibtex);
+  }
 
   const renderer = new CitationRenderer();
   const render = vi.spyOn(renderer, 'render');
@@ -103,7 +117,7 @@ export function convert(source: string, options: ConvertOptions = {}): ConvertRe
   }).register(registry as never);
   const html = asciidoctor.convert(source, {
     extension_registry: registry,
-    attributes,
+    attributes: { ...attributes, ...documentAttributes },
     safe: 'safe',
   }) as string;
   const warnings = memoryLogger.getMessages().map((message) => message.getText());

@@ -1,43 +1,22 @@
-import type { AsciidoctorNode, AsciidoctorReader } from '@typings/antora-types';
-import { PageHeader } from './page-header';
-
-/** What is known about one page that is converted: its header and the problems that were already reported. */
-class PageState {
-  header = PageHeader.EMPTY;
-  readonly reported = new Set<string>();
-}
+import type { AsciidoctorNode } from '@typings/antora-types';
 
 /**
- * The state of the pages that are converted at the moment, by Asciidoctor document.
+ * The problems that were already reported, by Asciidoctor document, so that each is logged once per page.
  * One instance serves the processors of one page conversion.
  */
 export class PageStates {
-  readonly #states = new WeakMap<object, PageState>();
-
-  #stateOf(document: AsciidoctorNode): PageState {
-    let state = this.#states.get(document);
-    if (!state) {
-      state = new PageState();
-      this.#states.set(document, state);
-    }
-    return state;
-  }
-
-  /** The header of the page. It is empty until `readHeader` has run for the page. */
-  headerOf(document: AsciidoctorNode): PageHeader {
-    return this.#stateOf(document).header;
-  }
-
-  /** Preprocessor step: remembers the header of the page. Returns the reader unchanged. */
-  readHeader(document: AsciidoctorNode, reader: AsciidoctorReader | undefined): AsciidoctorReader | undefined {
-    this.#stateOf(document).header = PageHeader.parse(reader?.getLines() ?? []);
-    return reader;
-  }
+  readonly #reported = new WeakMap<object, Set<string>>();
 
   /** Logs a problem once per page, however often it occurs. */
   warnOnce(document: AsciidoctorNode, message: string): void {
-    const { reported } = this.#stateOf(document);
-    if (reported.has(message)) return;
+    let reported = this.#reported.get(document);
+    if (!reported) {
+      reported = new Set<string>();
+      this.#reported.set(document, reported);
+    }
+    if (reported.has(message)) {
+      return;
+    }
     reported.add(message);
     document.getLogger().warn(message);
   }

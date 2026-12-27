@@ -17,8 +17,8 @@ export interface CitationRendering {
   isKnownLocale(locale: string): boolean;
   /** Whether the style is known. citation-js throws for an unknown style. */
   isKnownStyle(style: string): boolean;
-  /** Renders one citation (all items together) as HTML. Throws if an identifier or the style is unknown. */
-  render(bibliography: Bibliography, items: CitationItem[], options: RenderOptions): string;
+  /** Renders the citation of one source as HTML. Throws if the identifier or the style is unknown. */
+  render(bibliography: Bibliography, item: CitationItem, options: RenderOptions): string;
   /** Renders all entries of the bibliography, sorted by author, as a definition list: the citation, then the reference. */
   renderBibliography(bibliography: Bibliography, options: RenderOptions): string;
 }
@@ -46,9 +46,13 @@ export class CitationRenderer implements CitationRendering {
    */
   isKnownLocale(locale: string): boolean {
     const locales = Cite.plugins.config.get('@csl').locales;
-    if (locales.has(locale)) return true;
+    if (locales.has(locale)) {
+      return true;
+    }
     const data = this.#localeLibrary.find(locale);
-    if (data === undefined) return false;
+    if (data === undefined) {
+      return false;
+    }
     locales.add(locale, data);
     return true;
   }
@@ -57,20 +61,22 @@ export class CitationRenderer implements CitationRendering {
     return Cite.plugins.config.get('@csl').styles.has(style);
   }
 
-  render(bibliography: Bibliography, items: CitationItem[], { style, locale }: RenderOptions): string {
-    const entry = items.map(({ id, locator }) => (locator ? { id, label: locator.label, locator: locator.value } : { id }));
+  render(bibliography: Bibliography, { id, locator }: CitationItem, { style, locale }: RenderOptions): string {
+    const entry = [locator ? { id, label: locator.label, locator: locator.value } : { id }];
     return bibliography.format('citation', { format: 'html', template: style, lang: locale, entry });
   }
 
   renderBibliography(bibliography: Bibliography, options: RenderOptions): string {
     const { style, locale } = options;
     const entry = BibliographySorter.sortedIds(bibliography.data);
-    if (entry.length === 0) return '';
+    if (entry.length === 0) {
+      return '';
+    }
     const entries = bibliography.format('bibliography', { format: 'html', template: style, lang: locale, entry, asEntryArray: true });
     const html = entries
       .map(([id, entryHtml]) => {
         const anchor = HtmlText.escape(CitationRenderer.anchorOf(id));
-        const citation = this.render(bibliography, [{ id }], options);
+        const citation = this.render(bibliography, { id }, options);
         return `<dt id="${anchor}">${citation}</dt>\n${CitationRenderer.#asDefinition(entryHtml)}`;
       })
       .join('\n');
@@ -81,7 +87,9 @@ export class CitationRenderer implements CitationRendering {
   static #asDefinition(entryHtml: string): string {
     const html = entryHtml.trim();
     const end = html.lastIndexOf('</div>');
-    if (!html.startsWith('<div ') || end < 0) return `<dd>${html}</dd>`;
+    if (!html.startsWith('<div ') || end < 0) {
+      return `<dd>${html}</dd>`;
+    }
     return `<dd ${html.slice('<div '.length, end)}</dd>`;
   }
 }

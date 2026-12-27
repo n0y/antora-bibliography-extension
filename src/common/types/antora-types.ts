@@ -66,22 +66,15 @@ export type AntoraListener<Event extends AntoraEventName> = (variables: AntoraEv
 export interface AsciidoctorNode {
   getDocument(): AsciidoctorNode;
   getLogger(): AntoraLogger;
-}
-
-export interface AsciidoctorDocument extends AsciidoctorNode {
-  /** All blocks of the document (also list items and table cells), without a selector. */
-  findBy(): AsciidoctorNode[];
-}
-
-export interface AsciidoctorReader {
-  getLines(): string[];
+  /** The value of an attribute, for the document as it is at the position of the node. Undefined if not set. */
+  getAttribute(name: string): unknown;
 }
 
 /** `this` of the block that defines an inline macro (the Asciidoctor extension DSL). */
 export interface InlineMacroDsl {
   match(pattern: RegExp): void;
-  parseContentAs(contentModel: 'text' | 'attributes' | 'raw'): void;
-  process(handler: (parent: AsciidoctorNode, target: string, attributes: Record<string, string>) => unknown): void;
+  /** The attributes: the named ones by name, the positional ones in `$positional`. */
+  process(handler: (parent: AsciidoctorNode, target: string, attributes: Record<string, unknown>) => unknown): void;
   createInline(parent: AsciidoctorNode, context: 'quoted' | 'anchor', text: string, options?: Record<string, unknown>): unknown;
 }
 
@@ -92,25 +85,10 @@ export interface BlockMacroDsl {
   createBlock(parent: AsciidoctorNode, context: 'pass', content: string, attributes?: Record<string, unknown>): unknown;
 }
 
-export interface PreprocessorDsl {
-  process(handler: (document: AsciidoctorNode, reader: AsciidoctorReader) => AsciidoctorReader | undefined): void;
-}
-
-export interface TreeProcessorDsl {
-  process(handler: (document: AsciidoctorDocument) => AsciidoctorDocument): void;
-}
-
-export interface PostprocessorDsl {
-  process(handler: (document: AsciidoctorNode, output: string) => string): void;
-}
-
 /** The registry of Asciidoctor.js to which the extension adds its processors. */
 export interface AsciidoctorRegistry {
   inlineMacro(name: string, block: (this: InlineMacroDsl) => void): unknown;
   blockMacro(block: (this: BlockMacroDsl) => void): unknown;
-  preprocessor(block: (this: PreprocessorDsl) => void): unknown;
-  treeProcessor(block: (this: TreeProcessorDsl) => void): unknown;
-  postprocessor(block: (this: PostprocessorDsl) => void): unknown;
 }
 
 /** The context that Antora passes to `register(registry, context)` of a scoped Asciidoctor extension. */

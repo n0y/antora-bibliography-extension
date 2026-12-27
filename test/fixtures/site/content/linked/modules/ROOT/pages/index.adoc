@@ -1,3 +1,4 @@
 = Index
 
-A citation cite:[Aa2017] and a group cite:[Aa2017]+[Bb2018].
+A citation cite:[Aa2017] and another one cite:[Bb2018].
+

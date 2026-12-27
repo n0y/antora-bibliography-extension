@@ -28,7 +28,7 @@ export class SettingsResolver {
   /** The settings for the page of the document. */
   resolve(document: AsciidoctorNode): Settings {
     const { componentAttributes, module, renderer, pages, bibliographyPages } = this.#options;
-    let settings = Settings.resolve(componentAttributes, pages.headerOf(document), module);
+    let settings = Settings.resolve(document, componentAttributes, module);
 
     if (!renderer.isKnownLocale(settings.locale)) {
       pages.warnOnce(document, `Unknown bibliography-locale '${settings.locale}', using ${CitationRenderer.DEFAULT_LOCALE}`);
@@ -44,7 +44,7 @@ export class SettingsResolver {
       const url = bibliographyPages.urlOf(page.reference, page.module);
       if (url) {
         settings = settings.withBibliographyPageUrl(url);
-      } else if (page.source === 'header') {
+      } else if (page.source === 'page') {
         // A page of the component that does not exist is reported once for the whole build (see BibliographyPageChecker).
         pages.warnOnce(document, `bibliography-page '${page.reference}' of this page not found`);
       }

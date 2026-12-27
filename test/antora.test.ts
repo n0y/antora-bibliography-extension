@@ -16,7 +16,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
  * - `test`: the bibliography is named in antora.yml (`literatur.bib`), no bibliography page, style apa.
  * - `linked`: the default bibliography (`bibliography.bib`), a bibliography page, style harvard1.
  * - `broken`: no bibliography file and a bibliography page that does not exist.
- * - `ukrainian`: the locale uk-UA, which citation-js does not bring (it comes from @manuscripts/csl-locales).
+ * - `ukrainian`: the locale uk-UA, which citation-js does not bring (it comes from @manuscripts/csl-locales), and a page
+ *   with its own bibliography next to it ({docdir}) that is its own bibliography page ({docfile}).
  */
 const require = createRequire(__filename);
 const generateSite = require('@antora/site-generator') as (args: string[], env?: NodeJS.ProcessEnv) => Promise<void>;
@@ -84,6 +85,7 @@ beforeAll(async () => {
     'linked/guide/guide.html',
     'broken/index.html',
     'ukrainian/index.html',
+    'ukrainian/own.html',
   ]) {
     html[path] = page(path);
   }
@@ -94,7 +96,9 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(() => {
-  if (workDirectory) rmSync(workDirectory, { recursive: true, force: true });
+  if (workDirectory) {
+    rmSync(workDirectory, { recursive: true, force: true });
+  }
 });
 
 const link = (id: string, text: string, href = 'bibliography.html'): string => `<a href="${href}#cite-${id}" class="xref page">${text}</a>`;
@@ -108,11 +112,11 @@ describe('Antora build with the extension: component test (bibliography named in
     expect(html['test/index.html']).toContain('A citation in an included partial (Newell, 1991).');
   });
 
-  it('renders groups with locators and several groups in one paragraph, also in included partials (AE2, AE3)', () => {
-    const group = '(Aa, 2017; Bb &#38; Cc, 2018; Newell, 1991';
+  it('renders several citations with a locator in one paragraph of an included partial, next to a hard line break (AE2)', () => {
     expect(html['test/index.html']).toContain(
-      `A group of three sources in an included partial ${group}, p. 7), then another one ${group}) in the same paragraph.`,
+      'Several citations with a locator in an included partial (Aa, 2017) (Bb &#38; Cc, 2018) (Newell, 1991, p. 7), and a hard line break<br>',
     );
+    expect(html['test/index.html']).toContain('in the same paragraph (Aa, 2017).');
   });
 
   it('renders the whole bibliography sorted by author as a definition list with an anchor per entry (AE6)', () => {
@@ -137,14 +141,12 @@ describe('Antora build with the extension: component linked (default bibliograph
     expect(html['linked/bibliography.html']).toContain('<dt id="cite-Bb2018">(Bb and Cc, 2018)</dt>');
   });
 
-  it('lets the page header override the style (AE8)', () => {
+  it('lets the page override a soft-set style, but not a hard-set bibliography page (AE8, AE9)', () => {
     expect(html['linked/override.html']).toContain(link('Bb2018', '(Bb &#38; Cc, 2018)'));
   });
 
   it('links a citation to the entry on the bibliography page (AE9)', () => {
-    expect(html['linked/index.html']).toContain(
-      `A citation ${link('Aa2017', '(Aa, 2017)')} and a group (${link('Aa2017', 'Aa, 2017')}; ${link('Bb2018', 'Bb and Cc, 2018')}).`,
-    );
+    expect(html['linked/index.html']).toContain(`A citation ${link('Aa2017', '(Aa, 2017)')} and another one ${link('Bb2018', '(Bb and Cc, 2018)')}.`);
   });
 
   it('links to the entry on the same page with the fragment only (AE9)', () => {
@@ -168,6 +170,12 @@ describe('Antora build with the extension: component ukrainian (locale from @man
 
   it('does not warn about the locale', () => {
     expect(warnings.filter(({ msg }) => msg.includes('uk-UA'))).toEqual([]);
+  });
+
+  it('uses a bibliography next to the page with {docdir}, and links to the anchors on the page with {docfile} (AE14, AE15)', () => {
+    expect(html['ukrainian/own.html']).toContain('<a href="#cite-Own2021" class="xref page">(Ow, 2021)</a>');
+    expect(html['ukrainian/own.html']).toContain('<dt id="cite-Own2021">(Ow, 2021)</dt>');
+    expect(html['ukrainian/own.html']).not.toContain('cite-Aa2017');
   });
 });
 
