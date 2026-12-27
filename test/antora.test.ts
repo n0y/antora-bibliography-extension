@@ -16,7 +16,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
  * - `test`: the bibliography is named in antora.yml (`literatur.bib`), no bibliography page, style apa.
  * - `linked`: the default bibliography (`bibliography.bib`), a bibliography page, style harvard1.
  * - `broken`: no bibliography file and a bibliography page that does not exist.
- * - `ukrainian`: the locale uk-UA, which citation-js does not bring (it comes from @manuscripts/csl-locales).
+ * - `ukrainian`: the locale uk-UA, which citation-js does not bring (it comes from @manuscripts/csl-locales), and a page
+ *   with its own bibliography next to it ({docdir}) that is its own bibliography page ({docfile}).
  */
 const require = createRequire(__filename);
 const generateSite = require('@antora/site-generator') as (args: string[], env?: NodeJS.ProcessEnv) => Promise<void>;
@@ -84,6 +85,7 @@ beforeAll(async () => {
     'linked/guide/guide.html',
     'broken/index.html',
     'ukrainian/index.html',
+    'ukrainian/own.html',
   ]) {
     html[path] = page(path);
   }
@@ -166,6 +168,12 @@ describe('Antora build with the extension: component ukrainian (locale from @man
 
   it('does not warn about the locale', () => {
     expect(warnings.filter(({ msg }) => msg.includes('uk-UA'))).toEqual([]);
+  });
+
+  it('uses a bibliography next to the page with {docdir}, and links to the anchors on the page with {docfile} (AE14, AE15)', () => {
+    expect(html['ukrainian/own.html']).toContain('<a href="#cite-Own2021" class="xref page">(Ow, 2021)</a>');
+    expect(html['ukrainian/own.html']).toContain('<dt id="cite-Own2021">(Ow, 2021)</dt>');
+    expect(html['ukrainian/own.html']).not.toContain('cite-Aa2017');
   });
 });
 

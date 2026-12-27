@@ -74,6 +74,26 @@ describe('AE7: bibliography-database', () => {
   });
 });
 
+describe('AE14: the BibTeX files of a component, which a page can name', () => {
+  it('keeps every .bib file of the component, not only the configured one', () => {
+    const { catalog, loader } = createLoader();
+    loader.load(
+      [bucket('book', undefined, [bibFile('bibliography.bib', ''), bibFile('modules/ROOT/pages/near.bib'), bibFile('modules/ROOT/pages/x.adoc', '= X')])],
+      {},
+    );
+    expect(catalog.getFile('book', '1.0', 'modules/ROOT/pages/near.bib')?.data.map((entry) => entry.id)).toContain('Aa2017');
+    expect(catalog.getFile('book', '1.0', 'modules/ROOT/pages/x.adoc')).toBeUndefined();
+    expect(catalog.getFile('book', '1.0', 'missing.bib')).toBeUndefined();
+    expect(catalog.getFile('other', '1.0', 'modules/ROOT/pages/near.bib')).toBeUndefined();
+  });
+
+  it('normalizes the path that is asked for', () => {
+    const { catalog, loader } = createLoader();
+    loader.load([bucket('book', undefined, [bibFile('refs/all.bib')])], {});
+    expect(catalog.getFile('book', '1.0', './refs/../refs/all.bib')).toBeDefined();
+  });
+});
+
 describe('BibliographyLoader.databasePathOf', () => {
   it('defaults to bibliography.bib in the root of the Antora repository', () => {
     expect(BibliographyLoader.DEFAULT_DATABASE).toBe('bibliography.bib');

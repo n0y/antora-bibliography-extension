@@ -1,5 +1,5 @@
 import type { Bibliography } from 'citation-js';
-import type { BibliographyCatalog } from '@bibliography/bibliography-catalog';
+import type { BibliographySelector } from '@bibliography/bibliography-selector';
 import type { CitationItem } from '@bibliography/citation-item';
 import { CitationRenderer, type CitationRendering } from '@bibliography/citation-renderer';
 import { HtmlText } from '@helpers/html-text';
@@ -10,12 +10,11 @@ import type { AsciidoctorNode, AsciidoctorRegistry, InlineMacroDsl } from '@typi
 import { CitationParser } from './citation-parser';
 
 export interface CiteMacroOptions {
-  /** The component version of the page that is converted. */
+  /** The component of the page that is converted. */
   component: string;
-  version: string;
   /** The URL that the page is published at. Citations link relative to it. Undefined if Antora does not give it. */
   pageUrl: string | undefined;
-  catalog: BibliographyCatalog;
+  bibliographies: BibliographySelector;
   renderer: CitationRendering;
   pages: PageStates;
   settings: SettingsResolver;
@@ -24,11 +23,12 @@ export interface CiteMacroOptions {
 /** The inline macro `cite:[<identifier>]`, optionally with a locator. A citation names exactly one source. */
 export class CiteMacro {
   /**
-   * `cite:[<attributes>]`. Asciidoctor parses the attributes (identifier and locator). The empty group stands for the
-   * target (`cite:target[...]`), which is not supported. A custom pattern is needed, because the short format of
-   * Asciidoctor.js only accepts content without whitespace.
+   * `cite:[<attributes>]`. Asciidoctor parses the attributes (identifier and locator). Asciidoctor.js takes the target
+   * from group 1 and the attributes from group 2, so the empty group stands for the target (`cite:target[...]`), which
+   * is not supported. Named groups do not work in Asciidoctor.js. A custom pattern is needed, because the short format
+   * of Asciidoctor.js only accepts content without whitespace.
    */
-  static readonly #CITE_RX = /\\?cite:()\[([^\]]*)\]/;
+  static readonly #CITE_RX = /\\?cite:()\[([^\]]*)]/;
 
   /** A BibTeX key: no whitespace, comma, equals sign, brackets, braces, quotes, hash, percent, tilde or backslash. */
   static readonly #IDENTIFIER_RX = /^[^\s,=[\]{}"'#%~\\()]+$/;
@@ -56,15 +56,15 @@ export class CiteMacro {
   }
 
   #render(dsl: InlineMacroDsl, parent: AsciidoctorNode, attributes: Record<string, unknown>): unknown {
-    const { component, version, catalog, pages } = this.#options;
+    const { component, bibliographies, pages } = this.#options;
     const document = parent.getDocument();
     const { item, problems } = CitationParser.parse(attributes);
     for (const problem of problems) pages.warnOnce(document, problem);
     if (!item) return dsl.createInline(parent, 'quoted', CiteMacro.#placeholder(''));
 
-    const bibliography = catalog.get(component, version);
+    const { bibliography, source } = bibliographies.select(document);
     if (!bibliography) {
-      pages.warnOnce(document, `Cannot render citations: there is no bibliography for component ${component}`);
+      if (source === 'component') pages.warnOnce(document, `Cannot render citations: there is no bibliography for component ${component}`);
       return dsl.createInline(parent, 'quoted', CiteMacro.#placeholder(item.id));
     }
     if (!CiteMacro.#IDENTIFIER_RX.test(item.id) || !bibliography.data.some((entry) => entry.id === item.id)) {

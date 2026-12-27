@@ -60,14 +60,14 @@ All options are AsciiDoc attributes. Set them in the `antora.yml` of an Antora r
 
 * Antora passes the attributes of `antora.yml` (and of the playbook) to Asciidoctor as hard-set attributes. A page cannot change them. If the value in `antora.yml` ends with `@` (for example `bibliography-style: apa@`), it is soft-set, and a page can override it.
 * An attribute that `antora.yml` does not set can be set in the page. An attribute entry applies from its position on, also in the body and in included partials.
-* `bibliography-database` is read once per component, so it can only be set in `antora.yml` (or the playbook).
+* Paths and resource IDs in a page may use attribute references, for example `{docdir}` (the directory of the page) and `{docfile}` (the page itself). In an included partial these are still the directory and the file of the page, not of the partial. In `antora.yml` only plain values work.
 
 [cols="2,3,2"]
 |===
 |Attribute |Meaning |Default
 
 |`bibliography-database`
-|Path of the BibTeX file, relative to the Antora repository
+|Path of the BibTeX file (`.bib` or `.bibtex`), relative to the Antora repository. A leading `./` is allowed. A page can name another BibTeX file of its component, for example `{docdir}/sources.bib` for a file next to the page. See <<bibliography-database>>.
 |`bibliography.bib` in the repository root
 
 |`bibliography-style`
@@ -79,7 +79,7 @@ All options are AsciiDoc attributes. Set them in the `antora.yml` of an Antora r
 |`en-US`
 
 |`bibliography-page`
-|Page that contains the `bibliography::[]` macro, as an https://docs.antora.org/antora/latest/page/resource-id-coordinates/[Antora resource ID]. If set, every citation links to its entry on that page. Without it, citations are not linked. See <<bibliography-page>>.
+|Page that contains the `bibliography::[]` macro, as an https://docs.antora.org/antora/latest/page/resource-id-coordinates/[Antora resource ID] or as the path of a page in the component (`{docfile}`). If set, every citation links to its entry on that page. Without it, citations are not linked. See <<bibliography-page>>.
 |not set
 |===
 
@@ -105,6 +105,27 @@ All options are AsciiDoc attributes. Set them in the `antora.yml` of an Antora r
 * The locale data are the https://github.com/citation-style-language/locales[CSL locales] (license CC BY-SA 3.0). They are not part of this package. They come with `@manuscripts/csl-locales`, which has its own license.
 * `@manuscripts/csl-locales` is from 2022 and has 53 locales. The CSL repository has a few more, which are missing here.
 
+[#bibliography-database]
+==== The bibliography of a page
+
+Every component version has one bibliography, `bibliography-database` of `antora.yml`. A page can use another BibTeX file of its component instead:
+
+[source,asciidoc]
+----
+= Page with its own sources
+:bibliography-database: {docdir}/sources.bib
+:bibliography-page: {docfile}
+
+See cite:[Own2021].
+
+bibliography::[]
+----
+
+* The page can only do this if `antora.yml` does not set `bibliography-database`, or sets it soft (with `@` at the end). A value that `antora.yml` sets hard wins, as for every other attribute.
+* The path is relative to the Antora repository of the component, like the value in `antora.yml`. `{docdir}` gives the directory of the page in it (`modules/ROOT/pages`).
+* The file must be a `.bib` or `.bibtex` file of the same component version. The extension keeps all of them as text in the `contentAggregated` event and parses a file the first time a page uses it.
+* `cite:[]` and `bibliography::[]` use the file from the position of the attribute entry on. Citations before it use the bibliography of the component.
+
 [#bibliography-page]
 ==== The bibliography page
 
@@ -116,6 +137,7 @@ See <a href="bibliography.html#cite-Aa2017" class="xref page">(Aa, 2017)</a>.
 ----
 
 * The value is an Antora resource ID, for example `bibliography.adoc`, `guide:bibliography.adoc` or `other-component:ROOT:bibliography.adoc`.
+* A path of a page in the component, `modules/<module>/pages/<page>`, is read as the resource ID `<module>:<page>`. So `{docfile}` names the page itself, and `{docdir}/bibliography.adoc` a page in the same directory. With `{docfile}`, the page should contain `bibliography::[]`, and the citations link to the entries on the same page.
 * A resource ID without module is resolved in the module of the page if the page sets it, and in the module `ROOT` if it comes from `antora.yml`. Without component it is the component of the page.
 * The links are relative to the page of the citation. On the bibliography page itself they are only the fragment (`#cite-Aa2017`).
 * An unknown identifier is not linked.
@@ -123,6 +145,7 @@ See <a href="bibliography.html#cite-Aa2017" class="xref page">(Aa, 2017)</a>.
 === Error handling
 
 * A missing or unreadable bibliography file produces a build warning, once for the component. Every page of that component that cites also warns once that there is no bibliography, and its citations are rendered as placeholders.
+* A `bibliography-database` of a page that is not a BibTeX file of the component, or that cannot be parsed, produces a build warning once for the page. Its citations are rendered as placeholders, and `bibliography::[]` renders nothing.
 * A bibliography page that does not exist produces a build warning, once for the component version (if it is set in `antora.yml`) or once for the page (if the page sets it). Citations are not linked then.
 * An unknown citation ID produces a build warning and a visible placeholder (`<span class="cite-unknown">[id?]</span>`) in the text.
 * An empty citation (`cite:[]`) produces a build warning and an empty placeholder.
@@ -131,7 +154,7 @@ See <a href="bibliography.html#cite-Aa2017" class="xref page">(Aa, 2017)</a>.
 
 === Not supported
 
-Compared to https://github.com/asciidoctor/asciidoctor-bibliography[asciidoctor-bibliography] (Ruby): TeX mode, citation groups (`cite:[a]+[b]`), several databases, several bibliographies per document, `prefix`, `suffix` and `text` attributes, `fullcite`, custom sorting and `.csl` files by path.
+Compared to https://github.com/asciidoctor/asciidoctor-bibliography[asciidoctor-bibliography] (Ruby): TeX mode, citation groups (`cite:[a]+[b]`), several databases in one page at the same time, several bibliographies per document, `prefix`, `suffix` and `text` attributes, `fullcite`, custom sorting and `.csl` files by path.
 
 [#development]
 == Development
@@ -172,7 +195,7 @@ pnpm run check       # all of the above, one after another
 |The block macro `bibliography::[]` (alias `@macro-bibliography`). `BibliographyMacro`.
 
 |`src/common/bibliography/`
-|Everything that touches BibTeX and `citation-js` (alias `@bibliography`). `BibliographyCatalog` holds the parsed bibliography per component version, and `sharedCatalog` is the instance that the Antora and the Asciidoctor extension share. `BibliographyLoader` finds the file in the aggregated files of a component (`bibliography-database`, default `bibliography.bib`). `CitationRenderer` (interface `CitationRendering`) is the only place that formats citations and the bibliography. `LocaleLibrary` finds the locales that `citation-js` does not bring, in the optional package `@manuscripts/csl-locales` (`NpmLocaleSource`). `BibliographySorter` sorts entries by author. `citation-item.ts` has `CitationItem`, `Locator` and the CSL locator terms. `citation-js-module.d.ts` declares the parts of `citation-js` that are used.
+|Everything that touches BibTeX and `citation-js` (alias `@bibliography`). `BibliographyCatalog` holds the parsed bibliography per component version and the other BibTeX files of the component as text (parsed when a page asks for one), and `sharedCatalog` is the instance that the Antora and the Asciidoctor extension share. `BibliographyLoader` finds the file in the aggregated files of a component (`bibliography-database`, default `bibliography.bib`) and hands all `.bib` and `.bibtex` files to the catalog. `BibliographySelector` chooses the bibliography for a macro: the one of the component, or the file that the page names. `CitationRenderer` (interface `CitationRendering`) is the only place that formats citations and the bibliography. `LocaleLibrary` finds the locales that `citation-js` does not bring, in the optional package `@manuscripts/csl-locales` (`NpmLocaleSource`). `BibliographySorter` sorts entries by author. `citation-item.ts` has `CitationItem`, `Locator` and the CSL locator terms. `citation-js-module.d.ts` declares the parts of `citation-js` that are used.
 
 |`src/common/page/`
 |What is known about the page that is converted (alias `@page`). `Settings` is style, locale and bibliography page (attributes of the document, then defaults), `SettingsResolver` checks them (unknown locale or style, bibliography page not found), and `PageStates` logs a problem once per page. `BibliographyPageResolver` finds the bibliography page in the content catalog of Antora, and `BibliographyPageChecker` checks the bibliography page of every component version once per build.
@@ -267,7 +290,7 @@ The extension must be built (`pnpm run build`) before the other project uses it,
 
 * Antora loads the extension with `require`, so the TypeScript is compiled to CommonJS in `lib/`.
 * Antora only accepts the Asciidoctor `register` function if its source starts with `function ...(registry`. The first parameter must be named `registry`, and a method shorthand does not work. A test in `test/smoke.test.ts` guards this, and the compiled `lib/asciidoctor-extension.js` was checked as well.
-* Attributes from `antora.yml` reach Asciidoctor as hard-set API attributes, and a page cannot override them unless the value ends with `@`. The extension reads the `bibliography-*` attributes from the document (`getAttribute`) when a macro runs, so it follows these rules and sees attribute entries in the body and in partials from their position on. A bibliography page that equals the value of the component is resolved in the module `ROOT`, any other one in the module of the page.
+* Attributes from `antora.yml` reach Asciidoctor as hard-set API attributes, and a page cannot override them unless the value ends with `@`. The extension reads the `bibliography-*` attributes from the document (`getAttribute`) when a macro runs, so it follows these rules and sees attribute entries in the body and in partials from their position on. A bibliography page that equals the value of the component is resolved in the module `ROOT`, any other one in the module of the page. The same holds for `bibliography-database`: a value that equals the one of the component means the bibliography of the component, any other one a file that the page names.
 * The bibliography file is usually in the repository root, outside `modules/`. It is therefore not part of Antora's content catalog. The extension reads it from the aggregated files in the `contentAggregated` event.
 * A citation that cannot be rendered (unknown identifier, no bibliography) produces a warning through the Asciidoctor logger (Antora adds the page to it) and a placeholder `<span class="cite-unknown">[id?]</span>`.
 * The macro has its own pattern (`cite:[...]` without a target), because the short format of Asciidoctor.js only accepts content without whitespace. Asciidoctor parses the content as attributes: the identifier is the first positional attribute, a locator a named attribute. So a locator value can be quoted (`page="1, 3"`). If the same locator is given twice, Asciidoctor keeps only the last value, without a warning.
@@ -330,11 +353,15 @@ git push --follow-tags
 |Package 4
 |AE13 (more locales from the optional dependency `@manuscripts/csl-locales`)
 |unit tests, implementation and integration test with `degen-trainingsbuch` done
+
+|Package 5
+|AE14 (`bibliography-database` of a page), AE15 (the page itself as bibliography page)
+|unit tests, implementation and integration test with `degen-trainingsbuch` done
 |===
 
 Every package has three steps: tests, implementation, and an integration test with a real build of `degen-trainingsbuch`. A package is done when all three are done.
 
-The acceptance criteria (AE1 to AE13) are tracked in the `TODO.adoc` in the parent directory.
+The acceptance criteria (AE1 to AE15) are tracked in the `TODO.adoc` in the parent directory.
 
 == License
 
