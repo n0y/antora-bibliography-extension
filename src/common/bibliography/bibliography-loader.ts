@@ -37,7 +37,9 @@ export class BibliographyLoader {
   load(contentAggregate: ContentBucket[], playbookAttributes: Attributes | undefined): void {
     for (const bucket of contentAggregate) {
       for (const file of bucket.files) {
-        if (BibliographyLoader.#BIBTEX_RX.test(file.path)) this.#catalog.addFile(bucket.name, bucket.version, file.path, file.contents.toString('utf8'));
+        if (BibliographyLoader.#BIBTEX_RX.test(file.path)) {
+          this.#catalog.addFile(bucket.name, bucket.version, file.path, file.contents.toString('utf8'));
+        }
       }
       const database = BibliographyLoader.databasePathOf(bucket.asciidoc?.attributes, playbookAttributes);
       const description = `component ${bucket.name}${bucket.version ? ` version ${bucket.version}` : ''}`;

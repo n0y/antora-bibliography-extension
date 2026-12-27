@@ -90,8 +90,12 @@ export function convert(source: string, options: ConvertOptions = {}): ConvertRe
     documentAttributes = {},
   } = options;
   const catalog = new BibliographyCatalog();
-  if (bibliography !== null) catalog.set(component, version, bibliography);
-  for (const [path, bibtex] of Object.entries(files)) catalog.addFile(component, version, path, bibtex);
+  if (bibliography !== null) {
+    catalog.set(component, version, bibliography);
+  }
+  for (const [path, bibtex] of Object.entries(files)) {
+    catalog.addFile(component, version, path, bibtex);
+  }
 
   const renderer = new CitationRenderer();
   const render = vi.spyOn(renderer, 'render');

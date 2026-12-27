@@ -50,9 +50,13 @@ export class BibliographyCatalog {
   getFile(component: string, version: string, path: string): Bibliography | undefined {
     const key = BibliographyCatalog.#fileKeyOf(component, version, path);
     const parsed = this.#parsedFiles.get(key);
-    if (parsed) return parsed;
+    if (parsed) {
+      return parsed;
+    }
     const bibtex = this.#files.get(key);
-    if (bibtex === undefined) return undefined;
+    if (bibtex === undefined) {
+      return undefined;
+    }
     const bibliography = BibliographyCatalog.parse(bibtex);
     this.#parsedFiles.set(key, bibliography);
     return bibliography;

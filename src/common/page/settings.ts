@@ -61,7 +61,9 @@ export class Settings {
    * gives it) is converted to the resource ID `<module>:<page>`. Any other value is a resource ID already.
    */
   static #referenceOf(value: string | undefined): string | undefined {
-    if (value === undefined) return undefined;
+    if (value === undefined) {
+      return undefined;
+    }
     const path = Settings.#PAGE_PATH_RX.exec(FilePaths.normalize(value));
     return path ? `${path[1]}:${path[2]}` : value;
   }

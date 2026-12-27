@@ -498,7 +498,9 @@ describe('AE14: bibliography-database of a page', () => {
   it('warns once about a database of the page that cannot be parsed and renders placeholders', () => {
     const parse = BibliographyCatalog.parse.bind(BibliographyCatalog);
     const spy = vi.spyOn(BibliographyCatalog, 'parse').mockImplementation((bibtex) => {
-      if (bibtex === 'broken') throw new Error('bad BibTeX');
+      if (bibtex === 'broken') {
+        throw new Error('bad BibTeX');
+      }
       return parse(bibtex);
     });
     try {

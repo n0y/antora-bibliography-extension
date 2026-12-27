@@ -285,6 +285,7 @@ The extension must be built (`pnpm run build`) before the other project uses it,
 * Helpers without state are `abstract` classes with static methods (`FilePaths`, `HtmlText`, `BibliographySorter`, `CslLocators`, `CitationParser`). `abstract` prevents instances, so these classes need no constructor. The oxlint rule `typescript/no-extraneous-class` is off in `.oxlintrc.json`, because it asks for standalone functions instead.
 * The build does not emit type declarations (`.d.ts`): nothing imports types from this package, and the copies in `lib/` showed up as duplicated code in the IDE. It emits no source maps either: they would point to `src/`, which is not in the package.
 * Pure types (`src/antora-types.ts`) are interfaces, not classes.
+* Every body of `if`, `else`, `for`, `while` and `do` is a block in braces, also a single statement. The oxlint rule `curly` (`"all"`) in `.oxlintrc.json` enforces this, and `oxlint --fix` adds missing braces.
 
 === Things to know
 

@@ -59,12 +59,18 @@ export class CiteMacro {
     const { component, bibliographies, pages } = this.#options;
     const document = parent.getDocument();
     const { item, problems } = CitationParser.parse(attributes);
-    for (const problem of problems) pages.warnOnce(document, problem);
-    if (!item) return dsl.createInline(parent, 'quoted', CiteMacro.#placeholder(''));
+    for (const problem of problems) {
+      pages.warnOnce(document, problem);
+    }
+    if (!item) {
+      return dsl.createInline(parent, 'quoted', CiteMacro.#placeholder(''));
+    }
 
     const { bibliography, source } = bibliographies.select(document);
     if (!bibliography) {
-      if (source === 'component') pages.warnOnce(document, `Cannot render citations: there is no bibliography for component ${component}`);
+      if (source === 'component') {
+        pages.warnOnce(document, `Cannot render citations: there is no bibliography for component ${component}`);
+      }
       return dsl.createInline(parent, 'quoted', CiteMacro.#placeholder(item.id));
     }
     if (!CiteMacro.#IDENTIFIER_RX.test(item.id) || !bibliography.data.some((entry) => entry.id === item.id)) {
@@ -80,7 +86,9 @@ export class CiteMacro {
     const resolved = settings.resolve(document);
     const citation = renderer.render(bibliography, item, resolved);
     const target = resolved.bibliographyPageUrl;
-    if (target === undefined) return citation;
+    if (target === undefined) {
+      return citation;
+    }
     const href = `${PubUrls.relative(pageUrl, target)}#${CitationRenderer.anchorOf(item.id)}`;
     return `<a href="${HtmlText.escapeAttribute(href)}" class="xref page">${citation}</a>`;
   }

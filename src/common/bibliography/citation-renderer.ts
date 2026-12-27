@@ -46,9 +46,13 @@ export class CitationRenderer implements CitationRendering {
    */
   isKnownLocale(locale: string): boolean {
     const locales = Cite.plugins.config.get('@csl').locales;
-    if (locales.has(locale)) return true;
+    if (locales.has(locale)) {
+      return true;
+    }
     const data = this.#localeLibrary.find(locale);
-    if (data === undefined) return false;
+    if (data === undefined) {
+      return false;
+    }
     locales.add(locale, data);
     return true;
   }
@@ -65,7 +69,9 @@ export class CitationRenderer implements CitationRendering {
   renderBibliography(bibliography: Bibliography, options: RenderOptions): string {
     const { style, locale } = options;
     const entry = BibliographySorter.sortedIds(bibliography.data);
-    if (entry.length === 0) return '';
+    if (entry.length === 0) {
+      return '';
+    }
     const entries = bibliography.format('bibliography', { format: 'html', template: style, lang: locale, entry, asEntryArray: true });
     const html = entries
       .map(([id, entryHtml]) => {
@@ -81,7 +87,9 @@ export class CitationRenderer implements CitationRendering {
   static #asDefinition(entryHtml: string): string {
     const html = entryHtml.trim();
     const end = html.lastIndexOf('</div>');
-    if (!html.startsWith('<div ') || end < 0) return `<dd>${html}</dd>`;
+    if (!html.startsWith('<div ') || end < 0) {
+      return `<dd>${html}</dd>`;
+    }
     return `<dd ${html.slice('<div '.length, end)}</dd>`;
   }
 }

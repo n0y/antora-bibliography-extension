@@ -18,7 +18,9 @@ export class BibliographyPageChecker {
     for (const { name, versions } of contentCatalog.getComponents()) {
       for (const { version, asciidoc } of versions) {
         const reference = AttributeValue.text(asciidoc?.attributes?.['bibliography-page']);
-        if (!reference) continue;
+        if (!reference) {
+          continue;
+        }
         if (!new BibliographyPageResolver(contentCatalog, name, version).urlOf(reference, 'ROOT')) {
           this.#logger.warn(`Bibliography page '${reference}' of component ${name}${version ? ` version ${version}` : ''} not found`);
         }
