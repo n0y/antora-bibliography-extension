@@ -10,6 +10,7 @@
     "suspicious": "warn"
   },
   "rules": {
-    "typescript/no-extraneous-class": "off"
+    "typescript/no-extraneous-class": "off",
+    "curly": ["error", "all"]
   }
 }

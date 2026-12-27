@@ -14,7 +14,9 @@ export class PageStates {
       reported = new Set<string>();
       this.#reported.set(document, reported);
     }
-    if (reported.has(message)) return;
+    if (reported.has(message)) {
+      return;
+    }
     reported.add(message);
     document.getLogger().warn(message);
   }

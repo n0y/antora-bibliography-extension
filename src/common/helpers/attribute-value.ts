@@ -5,7 +5,9 @@ export abstract class AttributeValue {
    * Undefined for a value that is not a string (unset or `false`) or that is empty.
    */
   static text(attribute: unknown): string | undefined {
-    if (typeof attribute !== 'string') return undefined;
+    if (typeof attribute !== 'string') {
+      return undefined;
+    }
     const value = attribute.trim().replace(/@$/, '').trim();
     return value === '' ? undefined : value;
   }

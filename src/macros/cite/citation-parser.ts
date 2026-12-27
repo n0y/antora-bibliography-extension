@@ -41,7 +41,9 @@ export abstract class CitationParser {
   static #locatorOf(identifier: string, attributes: Readonly<Record<string, unknown>>, problems: string[]): Locator | undefined {
     let locator: Locator | undefined;
     for (const [label, rawValue] of Object.entries(attributes)) {
-      if (label === CitationParser.#POSITIONAL) continue;
+      if (label === CitationParser.#POSITIONAL) {
+        continue;
+      }
       const value = String(rawValue).trim();
       if (!CslLocators.isSupported(label)) {
         problems.push(`Unsupported locator '${label}' in the citation of '${identifier}', supported are ${CslLocators.LABELS.join(', ')}`);

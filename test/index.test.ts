@@ -13,7 +13,9 @@ function createContext() {
   };
   const context: AntoraExtensionContext = { getLogger: () => logger, on: add, once: add };
   const emit = async <Event extends AntoraEventName>(eventName: Event, variables: AntoraEvents[Event]): Promise<void> => {
-    for (const listener of listeners.get(eventName) ?? []) await listener(variables);
+    for (const listener of listeners.get(eventName) ?? []) {
+      await listener(variables);
+    }
   };
   return { context, emit, logger };
 }

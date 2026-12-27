@@ -96,7 +96,9 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(() => {
-  if (workDirectory) rmSync(workDirectory, { recursive: true, force: true });
+  if (workDirectory) {
+    rmSync(workDirectory, { recursive: true, force: true });
+  }
 });
 
 const link = (id: string, text: string, href = 'bibliography.html'): string => `<a href="${href}#cite-${id}" class="xref page">${text}</a>`;
