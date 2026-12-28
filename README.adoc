@@ -8,6 +8,25 @@ Citations and the bibliography are formatted with https://github.com/citation-js
 
 NOTE: All acceptance criteria of the Antora extension are implemented (see <<status>>). The IntelliJ plugin is not part of this directory.
 
+[#installation]
+== Installation
+
+The extension is published on https://www.npmjs.com/package/antora-bibliography-extension[npm]. Install it in the project that contains the Antora playbook, and list it in the playbook:
+
+[source,shell]
+----
+npm install --save-dev antora-bibliography-extension
+----
+
+[source,yaml]
+----
+antora:
+  extensions:
+    - antora-bibliography-extension
+----
+
+The extension adds its Asciidoctor part itself.
+
 [#usage]
 == Usage
 
@@ -256,7 +275,7 @@ Imports across directories use aliases (`import \{BibliographyCatalog} from "@bi
 
 === Using the extension from another project
 
-During development and tests, a project references the extension by a link to the directory (`link:`, so that a rebuild takes effect without reinstalling). Later it will reference the published npm package (`pnpm add -D antora-bibliography-extension`, see <<Publishing to npm>>). `degen-trainingsbuch` uses it this way (`pnpm add -D antora-bibliography-extension@link:../antora-bibliography-extension`).
+During development and tests, a project references the extension by a link to the directory (`link:`, so that a rebuild takes effect without reinstalling). Other projects can reference the published npm package (`pnpm add -D antora-bibliography-extension`, see <<Publishing to npm>>). `degen-trainingsbuch` uses it this way (`pnpm add -D antora-bibliography-extension@link:../antora-bibliography-extension`).
 
 [source,json]
 ----
