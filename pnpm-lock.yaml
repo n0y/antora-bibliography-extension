@@ -230,7 +230,7 @@ importers:
         version: 26.0.3(supports-color@7.2.0)
       tsc-alias:
         specifier: ^1.9.12
-        version: 1.9.12
+        version: 1.9.13
       typescript:
         specifier: 7.1.2
         version: 7.1.2
@@ -2567,8 +2567,8 @@ packages:
     resolution: {integrity: sha512-aXJDbk6SnumuaZSANd21XAo15ucCDE38H4fkqiGsc3MhCK+wOlZvLP9cB/TvpHT0mOyWgC4Z8EwRlzqYSUzdsA==}
     engines: {node: '>= 0.4'}
 
-  tsc-alias@1.9.12:
-    resolution: {integrity: sha512-HjJkH/nESV8uTmxuuqJ69/qddm1ZEP5ODDw3VWjkfcd/SIgBzLRHZDOjYdMn0PhXNpDOF6Z1oOEkFdkTLDZ3sA==}
+  tsc-alias@1.9.13:
+    resolution: {integrity: sha512-gW5uab+uJejztwmqHxRPMrY8zcfvOHtjpzvdyBEuGsnRJW6//YTRmfuIp/H8qci6e5kcwVO6cEsDqXUBuykFXQ==}
     engines: {node: '>=16.20.2'}
     hasBin: true
 
@@ -4992,7 +4992,7 @@ snapshots:
 
   traverse@0.6.8: {}
 
-  tsc-alias@1.9.12:
+  tsc-alias@1.9.13:
     dependencies:
       chokidar: 3.6.0
       commander: 9.5.0
