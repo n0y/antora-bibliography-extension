@@ -3,6 +3,10 @@
   extends: ["config:recommended"],
   automerge: false,
   platformAutomerge: true,
+  minimumReleaseAgePackageManagerSync: true,
+  npm: {
+    minimumReleaseAge: "3 days"
+  }
   packageRules: [
     {
       description: "Minor- und Patch-Updates automatisch mergen",
